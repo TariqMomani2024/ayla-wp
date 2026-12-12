@@ -20,14 +20,15 @@ class Ayla_Web_Chat {
 		$types = get_post_types( array( 'public' => true ), 'names' );
 		unset( $types['attachment'] );
 		foreach ( $types as $type ) {
-			add_meta_box( 'ayla-chat-visibility', 'Ayla', array( __CLASS__, 'render_meta_box' ), $type, 'side', 'low' );
+			add_meta_box( 'ayla-chat-visibility', 'Ayla', array( __CLASS__, 'render_meta_box' ), $type, 'side', 'high' );
 		}
 	}
 
+	/** Shown by default; the stored value is only the exception ("hide on this page"). */
 	public static function render_meta_box( $post ) {
 		wp_nonce_field( 'ayla_chat_visibility', 'ayla_chat_visibility_nonce' );
-		echo '<label><input type="checkbox" name="ayla_hide_chat" value="1"' . checked( '1', get_post_meta( $post->ID, self::HIDE_META, true ), false ) . '> ' . esc_html( Ayla_I18n::t( 'hide_chat' ) ) . '</label>';
-		echo '<p class="description">' . esc_html( Ayla_I18n::t( 'hide_chat_help' ) ) . '</p>';
+		echo '<label><input type="checkbox" name="ayla_show_chat" value="1"' . checked( '1' !== get_post_meta( $post->ID, self::HIDE_META, true ), true, false ) . '> ' . esc_html( Ayla_I18n::t( 'show_chat' ) ) . '</label>';
+		echo '<p class="description">' . esc_html( Ayla_I18n::t( 'show_chat_help' ) ) . '</p>';
 	}
 
 	public static function save_meta( $post_id, $post ) {
@@ -37,11 +38,23 @@ class Ayla_Web_Chat {
 		if ( wp_is_post_revision( $post_id ) || ! current_user_can( 'edit_post', $post_id ) ) {
 			return;
 		}
-		if ( ! empty( $_POST['ayla_hide_chat'] ) ) {
+		if ( empty( $_POST['ayla_show_chat'] ) ) {
 			update_post_meta( $post_id, self::HIDE_META, '1' );
 		} else {
 			delete_post_meta( $post_id, self::HIDE_META );
 		}
+	}
+
+	/** The page being viewed, including the page that holds the blog posts (which is not "singular"). */
+	private static function current_page_id() {
+		if ( is_singular() ) {
+			return (int) get_queried_object_id();
+		}
+		if ( is_home() && ! is_front_page() ) {
+			return (int) get_option( 'page_for_posts' );
+		}
+
+		return 0;
 	}
 
 	public static function assets() {
@@ -49,7 +62,8 @@ class Ayla_Web_Chat {
 			return;
 		}
 
-		if ( is_singular() && '1' === get_post_meta( get_queried_object_id(), self::HIDE_META, true ) ) {
+		$page_id = self::current_page_id();
+		if ( $page_id && '1' === get_post_meta( $page_id, self::HIDE_META, true ) ) {
 			return;
 		}
 

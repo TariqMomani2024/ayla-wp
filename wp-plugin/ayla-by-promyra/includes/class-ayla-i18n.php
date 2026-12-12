@@ -72,6 +72,8 @@ class Ayla_I18n {
 			'update_whats_new'    => array( 'en' => 'What is new', 'ar' => 'ما الجديد' ),
 			'update_download_failed' => array( 'en' => 'The Ayla update could not be downloaded. Please try again in a few minutes.', 'ar' => 'تعذر تحميل تحديث Ayla. حاول مرة أخرى بعد دقائق.' ),
 			'update_integrity_failed' => array( 'en' => 'The Ayla update failed its integrity check and was not installed.', 'ar' => 'فشل التحقق من سلامة تحديث Ayla ولم يتم تثبيته.' ),
+			'show_chat'           => array( 'en' => 'Show the Ayla chat on this page', 'ar' => 'عرض محادثة Ayla في هذه الصفحة' ),
+			'show_chat_help'      => array( 'en' => 'On by default. Untick it and update the page to hide the chat here.', 'ar' => 'مفعّل افتراضيًا. ألغِ التحديد ثم حدّث الصفحة لإخفاء المحادثة فيها.' ),
 			'hide_chat'           => array( 'en' => 'Hide the Ayla chat on this page', 'ar' => 'إخفاء محادثة Ayla في هذه الصفحة' ),
 			'hide_chat_help'      => array( 'en' => 'The chat shows on every page unless you tick this.', 'ar' => 'تظهر المحادثة في كل الصفحات ما لم تحدد هذا الخيار.' ),
 			'site_learning'       => array( 'en' => 'Learning from the website', 'ar' => 'التعلّم من الموقع' ),
