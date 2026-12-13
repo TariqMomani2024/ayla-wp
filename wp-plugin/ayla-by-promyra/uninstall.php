@@ -11,6 +11,7 @@ delete_option( 'ayla_bridge_secret' );
 wp_clear_scheduled_hook( 'ayla_site_sync_run' );
 wp_clear_scheduled_hook( 'ayla_site_sync_daily' );
 wp_unschedule_hook( 'ayla_bridge_push' );
+wp_clear_scheduled_hook( 'ayla_deliver_mail' );
 
 delete_transient( 'ayla_session_token' );
 delete_transient( 'ayla_web_chat_language' );

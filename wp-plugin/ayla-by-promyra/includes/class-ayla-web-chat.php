@@ -194,6 +194,9 @@ class Ayla_Web_Chat {
 			wp_send_json_error( array( 'message' => __( 'تعذر إرسال الرسالة الآن.', 'ayla-by-promyra' ) ), 503 );
 		}
 
+		// An alert for the team may have been queued by this message: send its email now instead of waiting for the next minute.
+		Ayla_Mailer::kick();
+
 		wp_send_json_success( array_merge( $res['data'], array( 'conversation_id' => $conversation ) ) );
 	}
 
