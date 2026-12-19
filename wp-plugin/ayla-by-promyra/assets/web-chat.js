@@ -52,7 +52,10 @@
         chatHere: false,
         // True after "new conversation": the next message must open a fresh conversation, not return to the old one.
         fresh: false,
-        hasMessages: false
+        hasMessages: false,
+        // True while a person is handling this conversation: only then does the window ask the service for new answers.
+        human: false,
+        shown: 0
     };
     if (!state.visitorId) {
         state.visitorId = newId();
@@ -158,6 +161,9 @@
         toggle.setAttribute('aria-expanded', String(open));
         root.classList.toggle('ayla-chat--open', open);
         if (open) {
+            root.classList.remove('ayla-chat--unread');
+            // A visitor coming back sees the conversation they left, including what the team answered meanwhile.
+            if (state.conversationId && !state.hasMessages) { poll(); }
             showChooser();
             // With the channel choice on screen, do not pop the keyboard up before the visitor chooses.
             if (!chooser) { input.focus(); }
@@ -335,6 +341,7 @@
     function render(items, whatsappUrl) {
         messages.innerHTML = '';
         chooser = null;
+        state.shown = items.length;
         state.hasMessages = items.length > 0;
         updateNewButton();
         items.forEach(function (item, index) {
@@ -424,6 +431,7 @@
             if (!response.success) { throw new Error('failed'); }
             state.fresh = false;
             state.conversationId = response.data.conversation_id; store.set('aylaConversationId', state.conversationId);
+            state.human = !!response.data.human;
             render(response.data.messages, response.data.whatsapp_url);
         }).catch(function () {
             if (typing.parentNode) { typing.parentNode.removeChild(typing); }
@@ -432,4 +440,43 @@
     }
 
     form.addEventListener('submit', function (event) { event.preventDefault(); send(input.value); });
+
+    // Asks the service what is new. Never while a message is being sent (its answer is about to be drawn anyway).
+    var polling = false;
+    function poll() {
+        if (polling || submit.disabled || !state.conversationId) { return; }
+        polling = true;
+        var data = new FormData();
+        data.append('action', 'ayla_web_chat_poll'); data.append('nonce', AylaWebChat.nonce);
+        data.append('visitor_id', state.visitorId); data.append('conversation_id', state.conversationId);
+        fetch(AylaWebChat.ajaxUrl, { method: 'POST', credentials: 'same-origin', body: data })
+            .then(function (response) { return response.json(); })
+            .then(function (response) {
+                if (submit.disabled) { return; }
+                if (!response.success) {
+                    // The conversation is gone or was closed by the team: the next message starts a new one.
+                    if (response.data && response.data.gone) { state.conversationId = null; store.remove('aylaConversationId'); state.human = false; updateNewButton(); }
+                    return;
+                }
+                state.human = !!response.data.human;
+                var items = response.data.messages || [];
+                if (items.length !== state.shown) {
+                    var fresh = items.length > state.shown && state.shown > 0;
+                    render(items, null);
+                    if (fresh && panel.hidden) { root.classList.add('ayla-chat--unread'); }
+                }
+            })
+            .catch(function () { /* the next poll tries again */ })
+            .finally(function () { polling = false; });
+    }
+
+    // Only while a person is answering this conversation; every 6 seconds with the window open, every 20 otherwise.
+    var lastPoll = 0;
+    setInterval(function () {
+        if (document.hidden || !state.human || !state.conversationId) { return; }
+        var now = Date.now();
+        if (now - lastPoll < (panel.hidden ? 20000 : 6000) - 500) { return; }
+        lastPoll = now;
+        poll();
+    }, 3000);
 }());

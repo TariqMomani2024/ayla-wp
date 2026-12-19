@@ -12,6 +12,8 @@ class Ayla_Web_Chat {
 		add_action( 'wp_enqueue_scripts', array( __CLASS__, 'assets' ) );
 		add_action( 'wp_ajax_ayla_web_chat', array( __CLASS__, 'message' ) );
 		add_action( 'wp_ajax_nopriv_ayla_web_chat', array( __CLASS__, 'message' ) );
+		add_action( 'wp_ajax_ayla_web_chat_poll', array( __CLASS__, 'poll' ) );
+		add_action( 'wp_ajax_nopriv_ayla_web_chat_poll', array( __CLASS__, 'poll' ) );
 		add_action( 'add_meta_boxes', array( __CLASS__, 'meta_box' ) );
 		add_action( 'save_post', array( __CLASS__, 'save_meta' ), 10, 2 );
 	}
@@ -198,6 +200,26 @@ class Ayla_Web_Chat {
 		Ayla_Mailer::kick();
 
 		wp_send_json_success( array_merge( $res['data'], array( 'conversation_id' => $conversation ) ) );
+	}
+
+	/** The visitor's window asks what is new: an answer from the team, or the chat itself when the visitor returns. */
+	public static function poll() {
+		check_ajax_referer( 'ayla_web_chat', 'nonce' );
+		$visitor      = isset( $_POST['visitor_id'] ) ? sanitize_text_field( wp_unslash( $_POST['visitor_id'] ) ) : '';
+		$conversation = isset( $_POST['conversation_id'] ) ? absint( $_POST['conversation_id'] ) : 0;
+
+		if ( ! preg_match( '/^[0-9a-f-]{36}$/i', $visitor ) || ! $conversation ) {
+			wp_send_json_error( array( 'message' => 'invalid' ), 422 );
+		}
+
+		$res = Ayla_Client::relay( 'GET', '/web-chat/conversations/' . $conversation . '/poll', array( 'visitor_id' => $visitor ), null, array(), 15 );
+
+		if ( ! $res['ok'] ) {
+			// 404: the conversation is gone or was closed by the team; the window starts a new one on the next message.
+			wp_send_json_error( array( 'gone' => 404 === (int) $res['status'] ), 404 === (int) $res['status'] ? 404 : 503 );
+		}
+
+		wp_send_json_success( $res['data'] );
 	}
 
 	/** Starts (or finds the open) conversation of this visitor. @return int 0 when the service did not answer */
