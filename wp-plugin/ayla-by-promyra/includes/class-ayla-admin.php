@@ -180,18 +180,21 @@ class Ayla_Admin {
 		$dir     = Ayla_I18n::is_rtl() ? 'rtl' : 'ltr';
 
 		echo '<div class="wrap ayla-wrap" dir="' . esc_attr( $dir ) . '">';
-		echo '<div class="ayla-head">';
-		echo '<img class="ayla-head__logo" src="' . esc_url( AYLA_PLUGIN_URL . 'assets/ayla-logo.png' ) . '" alt="" width="48" height="48">';
-		echo '<div class="ayla-head__text"><h1>' . esc_html( Ayla_I18n::t( 'brand' ) ) . '</h1>';
+		// Keeps WordPress notices above the plugin, instead of moving them into its header.
+		echo '<hr class="wp-header-end">';
+		echo '<div class="ayla-shell">';
+		echo '<header class="ayla-shell__head">';
+		echo '<span class="ayla-shell__logo"><img src="' . esc_url( AYLA_PLUGIN_URL . 'assets/ayla-logo.png' ) . '" alt="" width="44" height="44"></span>';
+		echo '<div class="ayla-shell__text"><div class="ayla-shell__title" role="heading" aria-level="1">' . esc_html( Ayla_I18n::t( 'brand' ) ) . '</div>';
 		if ( is_array( $account ) && ! empty( $account['name'] ) ) {
-			echo '<div class="ayla-top"><strong>' . esc_html( $account['name'] ) . '</strong>';
+			echo '<p class="ayla-shell__sub">' . esc_html( $account['name'] );
 			if ( ! empty( $account['expires_at'] ) ) {
 				$left = isset( $account['days_left'] ) && null !== $account['days_left'] ? ' (' . (int) $account['days_left'] . ' ' . Ayla_I18n::t( 'days_left' ) . ')' : '';
-				echo ' <span class="ayla-sub">' . esc_html( Ayla_I18n::t( 'subscription' ) . ': ' . Ayla_I18n::t( 'expires_on' ) . ' ' . $account['expires_at'] . $left ) . '</span>';
+				echo ' <span class="ayla-shell__chip">' . esc_html( Ayla_I18n::t( 'subscription' ) . ': ' . Ayla_I18n::t( 'expires_on' ) . ' ' . $account['expires_at'] . $left ) . '</span>';
 			}
-			echo '</div>';
+			echo '</p>';
 		}
-		echo '</div></div>';
+		echo '</div></header>';
 
 		// One strip per group, with a way across to the other group.
 		$other = 'dashboard' === $current['group'] ? 'settings' : 'dashboard';
@@ -209,8 +212,14 @@ class Ayla_Admin {
 			}
 		}
 		echo '</nav>';
+		echo '<div class="ayla-shell__body">';
 
 		return $current;
+	}
+
+	/** Closes what open_page opened: the body, the shell and the wrap. */
+	private static function close_page() {
+		echo '</div></div></div>';
 	}
 
 	private static function current_slug() {
@@ -225,8 +234,6 @@ class Ayla_Admin {
 		$slug    = self::current_slug();
 		$current = self::open_page( $slug );
 
-		echo '<h2 class="ayla-title">' . esc_html( $current['label'] ) . '</h2>';
-
 		if ( ! Ayla_Settings::is_configured() ) {
 			echo '<div class="notice notice-warning inline"><p>' . esc_html( Ayla_I18n::t( 'not_configured' ) ) . '</p></div>';
 			echo '<p><a class="button button-primary" href="' . esc_url( admin_url( 'admin.php?page=' . self::SETTINGS_SLUG ) ) . '">' . esc_html( Ayla_I18n::t( 'connection_details' ) ) . '</a></p>';
@@ -234,7 +241,7 @@ class Ayla_Admin {
 			echo '<div id="ayla-app"><div id="ayla-view" data-page="' . esc_attr( $current['view'] ) . '"></div></div>';
 		}
 
-		echo '</div>';
+		self::close_page();
 	}
 
 	private static function saved_notice() {
@@ -245,8 +252,7 @@ class Ayla_Admin {
 	}
 
 	public static function render_connection() {
-		$current = self::open_page( self::SETTINGS_SLUG );
-		echo '<h2 class="ayla-title">' . esc_html( $current['label'] ) . '</h2>';
+		self::open_page( self::SETTINGS_SLUG );
 
 		$s      = Ayla_Settings::get();
 		$domain = '' !== $s['domain'] ? $s['domain'] : Ayla_Settings::default_domain();
@@ -278,22 +284,20 @@ class Ayla_Admin {
 		echo '<p id="ayla-status" data-view="status">' . esc_html( Ayla_I18n::t( 'checking' ) ) . '</p>';
 		echo '</div>';
 
-		echo '</div>';
+		self::close_page();
 	}
 
 	public static function render_widget_page() {
-		$current = self::open_page( self::WIDGET_SLUG );
-		echo '<h2 class="ayla-title">' . esc_html( $current['label'] ) . '</h2>';
+		self::open_page( self::WIDGET_SLUG );
 		self::saved_notice();
 		self::render_widget_settings();
-		echo '</div>';
+		self::close_page();
 	}
 
 	public static function render_learning_page() {
-		$current = self::open_page( self::LEARNING_SLUG );
-		echo '<h2 class="ayla-title">' . esc_html( $current['label'] ) . '</h2>';
+		self::open_page( self::LEARNING_SLUG );
 		self::render_site_learning();
-		echo '</div>';
+		self::close_page();
 	}
 
 	private static function render_widget_settings() {
