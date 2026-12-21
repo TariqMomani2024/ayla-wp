@@ -115,6 +115,10 @@
 .ayla-chat__list li::before{content:"";position:absolute;inset-inline-start:0;top:.72em;width:6px;height:6px;border-radius:50%;background:currentColor;opacity:.65}
 .ayla-chat__link{color:var(--ayla-accent);font-weight:700;text-decoration:underline;text-underline-offset:2px;overflow-wrap:anywhere;word-break:break-word}
 .ayla-chat__message--in .ayla-chat__link{color:inherit}
+/* The order button the assistant writes as [Label](address) on its own line. */
+.ayla-chat__cta{display:block;box-sizing:border-box;margin-top:10px;padding:11px 18px;border-radius:calc(var(--ayla-radius) - 2px);background:var(--ayla-accent);color:var(--ayla-on-accent);font-weight:700;text-align:center;text-decoration:none;transition:filter .15s ease,transform .15s ease}
+.ayla-chat__cta:is(:hover,:focus-visible){filter:brightness(1.08);transform:translateY(-1px)}
+.ayla-chat__choice+.ayla-chat__cta,.ayla-chat__line+.ayla-chat__cta,.ayla-chat__list+.ayla-chat__cta{margin-top:10px}
 .ayla-chat__intake{display:flex;flex-direction:column;gap:9px;margin-top:12px;padding-top:10px;border-top:1px solid var(--ayla-border)}
 .ayla-chat__intake-title{font-weight:800}
 .ayla-chat__intake-field{display:flex;flex-direction:column;gap:4px;font-size:12.5px;font-weight:700}

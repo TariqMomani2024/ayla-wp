@@ -27,6 +27,8 @@ class Ayla_Site_Reader {
 
 	public static function register() {
 		add_action( 'wp_ajax_ayla_site_scan', array( __CLASS__, 'ajax' ) );
+		add_action( 'wp_ajax_ayla_price_pages', array( __CLASS__, 'ajax_price_pages' ) );
+		add_action( 'wp_ajax_ayla_page_text', array( __CLASS__, 'ajax_page_text' ) );
 	}
 
 	public static function ajax() {
@@ -37,6 +39,50 @@ class Ayla_Site_Reader {
 		}
 
 		wp_send_json_success( self::scan() );
+	}
+
+	/** Published pages the owner can read prices from, those that look like a price list first. */
+	public static function ajax_price_pages() {
+		check_ajax_referer( 'ayla_proxy', 'nonce' );
+
+		if ( ! current_user_can( 'manage_options' ) ) {
+			wp_send_json_error( array( 'message' => Ayla_I18n::t( 'forbidden' ) ), 403 );
+		}
+
+		$pages = array();
+		$posts = get_posts( array( 'post_type' => 'page', 'post_status' => 'publish', 'has_password' => false, 'numberposts' => 100, 'orderby' => 'title', 'order' => 'ASC', 'suppress_filters' => true ) );
+		foreach ( $posts as $post ) {
+			$title   = wp_strip_all_tags( get_the_title( $post ) );
+			$looks   = (bool) preg_match( '/pric|plan|package|rate|cost|offer|bundle|سعر|أسعار|اسعار|باقات|باقة|عروض|تسعير/iu', $title . ' ' . $post->post_name );
+			$pages[] = array(
+				'title' => $title,
+				'url'   => (string) get_permalink( $post ),
+				'lang'  => function_exists( 'pll_get_post_language' ) ? (string) pll_get_post_language( $post->ID ) : '',
+				'match' => $looks,
+			);
+		}
+		usort( $pages, static function ( $a, $b ) {
+			return (int) $b['match'] - (int) $a['match'];
+		} );
+
+		wp_send_json_success( array( 'pages' => $pages ) );
+	}
+
+	/** The visible text of one page of this site, with each link written as [label](address). */
+	public static function ajax_page_text() {
+		check_ajax_referer( 'ayla_proxy', 'nonce' );
+
+		if ( ! current_user_can( 'manage_options' ) ) {
+			wp_send_json_error( array( 'message' => Ayla_I18n::t( 'forbidden' ) ), 403 );
+		}
+
+		$url  = isset( $_POST['url'] ) ? esc_url_raw( trim( wp_unslash( $_POST['url'] ) ) ) : '';
+		$text = '' !== $url ? self::read_public_content( $url, true ) : '';
+		if ( '' === $text ) {
+			wp_send_json_error( array( 'message' => Ayla_I18n::t( 'pk_page_unreadable' ) ) );
+		}
+
+		wp_send_json_success( array( 'url' => $url, 'text' => $text ) );
 	}
 
 	/** @return array{business:array,hours:array,faqs:array,scanned:int} */
@@ -370,7 +416,7 @@ class Ayla_Site_Reader {
 	}
 
 	/** Read visible text from a published same-site page, including content rendered from public custom fields. */
-	public static function read_public_content( $url ) {
+	public static function read_public_content( $url, $links = false ) {
 		$home_host = strtolower( (string) wp_parse_url( home_url( '/' ), PHP_URL_HOST ) );
 		$page_host = strtolower( (string) wp_parse_url( $url, PHP_URL_HOST ) );
 		if ( '' === $home_host || $home_host !== $page_host ) {
@@ -428,10 +474,29 @@ class Ayla_Site_Reader {
 			}
 		}
 
-		return self::visible_text( $document->saveHTML( $root ) );
+		// With $links, every link of the page text is kept as [label](address), so the address that belongs to a button is not lost.
+		if ( $links ) {
+			$home = home_url( '/' );
+			$anchors = $xpath->query( './/a[@href]', $root );
+			for ( $i = $anchors->length - 1; $i >= 0; --$i ) {
+				$a = $anchors->item( $i );
+				if ( ! $a || ! $a->parentNode ) {
+					continue;
+				}
+				$href = trim( (string) $a->getAttribute( 'href' ) );
+				if ( 0 === strpos( $href, '/' ) && 0 !== strpos( $href, '//' ) ) {
+					$href = untrailingslashit( $home ) . $href;
+				}
+				$label = trim( preg_replace( '/\s+/u', ' ', (string) $a->textContent ) );
+				$text  = preg_match( '#^https?://[^\s\[\]()]+$#i', $href ) ? ( '' !== $label ? ' [' . mb_substr( str_replace( array( '[', ']' ), '', $label ), 0, 80 ) . '](' . $href . ') ' : '' ) : ' ' . $label . ' ';
+				$a->parentNode->replaceChild( $document->createTextNode( $text ), $a );
+			}
+		}
+
+		return self::visible_text( $document->saveHTML( $root ), false, $links ? 60000 : 40000 );
 	}
 
-	private static function visible_text( $content, $whole_document = false ) {
+	private static function visible_text( $content, $whole_document = false, $limit = 40000 ) {
 		$removed = 'head|script|style|noscript|nav|footer|aside|form|svg';
 		if ( $whole_document ) {
 			$removed .= '|header';
@@ -447,7 +512,7 @@ class Ayla_Site_Reader {
 		$content = preg_replace( '/[ \t]*\n[ \t]*/u', "\n", $content );
 		$content = trim( preg_replace( '/\n{3,}/u', "\n\n", $content ) );
 
-		return mb_substr( $content, 0, 40000 );
+		return mb_substr( $content, 0, (int) $limit );
 	}
 
 	private static function about() {

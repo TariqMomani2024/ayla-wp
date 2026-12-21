@@ -297,18 +297,31 @@
     }
 
     // Only plain http(s) links become clickable; everything else stays text. Punctuation that ends a sentence
-    // (including the Arabic comma and question mark) is not part of the link.
+    // (including the Arabic comma and question mark) is not part of the link. A written link [label](address) shows its label.
     function linkify(parent, text) {
-        text.split(/(https?:\/\/[^\s<>"']+)/).forEach(function (part, i) {
-            if (i % 2 === 0) { if (part) { parent.appendChild(document.createTextNode(part)); } return; }
-            var url = part.replace(/[.,;:!?)\]}\u060C\u061B\u061F\u00BB\u201D]+$/, '');
-            var rest = part.slice(url.length);
-            var a = document.createElement('a');
-            a.className = 'ayla-chat__link';
-            a.href = url; a.target = '_blank'; a.rel = 'noopener noreferrer';
-            a.textContent = url;
-            parent.appendChild(a);
-            if (rest) { parent.appendChild(document.createTextNode(rest)); }
+        text.split(/(\[[^\]\n]{1,80}\]\(https?:\/\/[^\s)]+\))/).forEach(function (chunk, c) {
+            if (c % 2 === 1) {
+                var m = /^\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)$/.exec(chunk);
+                if (m) {
+                    var named = document.createElement('a');
+                    named.className = 'ayla-chat__link';
+                    named.href = m[2]; named.target = '_blank'; named.rel = 'noopener noreferrer';
+                    named.textContent = m[1];
+                    parent.appendChild(named);
+                    return;
+                }
+            }
+            chunk.split(/(https?:\/\/[^\s<>"']+)/).forEach(function (part, i) {
+                if (i % 2 === 0) { if (part) { parent.appendChild(document.createTextNode(part)); } return; }
+                var url = part.replace(/[.,;:!?)\]}\u060C\u061B\u061F\u00BB\u201D]+$/, '');
+                var rest = part.slice(url.length);
+                var a = document.createElement('a');
+                a.className = 'ayla-chat__link';
+                a.href = url; a.target = '_blank'; a.rel = 'noopener noreferrer';
+                a.textContent = url;
+                parent.appendChild(a);
+                if (rest) { parent.appendChild(document.createTextNode(rest)); }
+            });
         });
     }
 
@@ -323,6 +336,17 @@
     function fill(el, text, interactive) {
         var list = null;
         String(text).split('\n').forEach(function (line) {
+            // A line that is only [Label](address) is an order button.
+            var cta = /^\s*\[([^\]\n]{1,80})\]\((https?:\/\/[^\s)]+)\)\s*$/.exec(line);
+            if (cta) {
+                list = null;
+                var link = document.createElement('a');
+                link.className = 'ayla-chat__cta';
+                link.href = cta[2]; link.target = '_blank'; link.rel = 'noopener noreferrer';
+                link.textContent = cta[1];
+                el.appendChild(link);
+                return;
+            }
             var choice = /^\s*\d+[).]\s+(.+)$/.exec(line);
             var bullet = /^\s*[\u2022*-]\s+(.+)$/.exec(line);
             if (choice && interactive) {

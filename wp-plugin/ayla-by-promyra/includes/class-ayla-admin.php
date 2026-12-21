@@ -26,6 +26,11 @@ class Ayla_Admin {
 			'#^conversations/\d+/resume$#'       => array( 'POST' ),
 			'#^(doctors|services|faqs)$#'        => array( 'GET', 'POST' ),
 			'#^(doctors|services|faqs)/\d+$#'    => array( 'PUT', 'DELETE' ),
+			'#^packages$#'                       => array( 'GET', 'POST' ),
+			'#^packages/\d+$#'                   => array( 'PUT', 'DELETE' ),
+			'#^packages/extract$#'               => array( 'POST' ),
+			'#^packages/extract/[A-Za-z0-9]{24}$#' => array( 'GET' ),
+			'#^packages/import$#'                => array( 'POST' ),
 		);
 	}
 

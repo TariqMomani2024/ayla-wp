@@ -31,7 +31,11 @@
 
 	function el(id) { return document.getElementById(id); }
 
-	function inline(text) { return esc(text).replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>'); }
+	function inline(text) {
+		return esc(text)
+			.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
+			.replace(/\[([^\]]{1,80})\]\((https?:\/\/[^\s)]+)\)/g, '<a href="$2" target="_blank" rel="noopener noreferrer">$1</a>');
+	}
 
 	/* Text is escaped first, so only the markers below can ever become markup. */
 	function rich(text) {
@@ -537,10 +541,210 @@
 	}
 
 	function services(view) {
-		view.innerHTML = '<div class="ayla-card" id="ayla-services"></div>';
+		view.innerHTML = '<div class="ayla-card" id="ayla-packages"></div><div class="ayla-card" id="ayla-services"></div>';
 		api('account', 'GET').then(function (res) {
 			if (!res.ok) { return fail(view, res); }
-			listServices(res.data.locks && res.data.locks.prices);
+			var locked = res.data.locks && res.data.locks.prices;
+			listPackages(locked);
+			listServices(locked);
+		});
+	}
+
+	/* ---------- Packages and prices ---------- */
+
+	var pkItems = [];
+
+	function pkPrice(p) {
+		if (p.price === null || p.price === undefined || p.price === '') { return p.price_type === 'custom' ? t('pk_type_custom') : ''; }
+		var money = Number(p.price).toLocaleString('en-US', { maximumFractionDigits: 2 }) + (p.currency ? ' ' + p.currency : '');
+		if (p.price_type === 'monthly') { return money + ' / ' + t('pk_type_monthly'); }
+		if (p.price_type === 'yearly') { return money + ' / ' + t('pk_type_yearly'); }
+		if (p.price_type === 'from') { return t('pk_type_from') + ' ' + money; }
+		return money;
+	}
+
+	function pkError(r) { return (r && r.error && r.error.message) || t('error_generic'); }
+
+	function listPackages(locked) {
+		var box = el('ayla-packages');
+		api('packages', 'GET').then(function (res) {
+			if (!res.ok) { return fail(box, res); }
+			pkItems = res.data.items;
+			var groups = [], index = {};
+			pkItems.forEach(function (p) {
+				var key = (p.lang || '') + '|' + p.category;
+				if (!(key in index)) { index[key] = groups.length; groups.push({ lang: p.lang, category: p.category, items: [] }); }
+				groups[index[key]].items.push(p);
+			});
+
+			var html = '<h3>' + esc(t('pk_title')) + '</h3><p class="ayla-sub">' + esc(t('pk_help')) + '</p>';
+			if (locked) {
+				html += '<p class="ayla-sub">' + esc(t('prices_locked')) + '</p>';
+			} else {
+				html += '<p><button type="button" class="button button-primary" id="pk-read">' + esc(t('pk_read')) + '</button> <button type="button" class="button" id="pk-add">' + esc(t('pk_add')) + '</button></p><div id="pk-read-box"></div><div id="pk-form"></div>';
+			}
+			if (!groups.length) { html += '<p class="ayla-empty">' + esc(t('pk_none')) + '</p>'; }
+			groups.forEach(function (g) {
+				var rows = g.items.map(function (p) {
+					return '<tr><td><strong>' + esc(p.name) + '</strong>' + (p.commitment ? '<br><span class="ayla-sub">' + esc(p.commitment) + '</span>' : '') + '</td>' +
+						'<td>' + esc(pkPrice(p)) + (p.price_note ? '<br><span class="ayla-sub">' + esc(p.price_note) + '</span>' : '') + '</td>' +
+						'<td>' + (p.features.length ? esc(p.features.length) + ' ' + esc(t('pk_features_count')) : '-') + '</td>' +
+						'<td>' + (p.order_url ? '<a href="' + esc(p.order_url) + '" target="_blank" rel="noopener noreferrer">&#8599;</a>' : '-') + '</td>' +
+						'<td>' + (locked ? '' : '<button class="button" data-pedit="' + p.id + '">' + esc(t('edit')) + '</button> <button class="button" data-pdel="' + p.id + '">' + esc(t('remove')) + '</button>') + '</td></tr>';
+				});
+				html += '<h4 class="ayla-pk-cat">' + esc(g.category) + (g.lang ? ' <span class="ayla-badge">' + esc(g.lang.toUpperCase()) + '</span>' : '') + '</h4>' +
+					table([t('pk_name'), t('pk_price'), t('pk_features_col'), t('pk_order_url'), ''], rows);
+			});
+			box.innerHTML = html;
+			if (locked) { return; }
+
+			el('pk-add').addEventListener('click', function () { pkForm(null, locked); });
+			el('pk-read').addEventListener('click', function () { pkRead(locked); });
+			Array.prototype.forEach.call(box.querySelectorAll('[data-pedit]'), function (b) {
+				b.addEventListener('click', function () {
+					var id = parseInt(b.getAttribute('data-pedit'), 10);
+					pkForm(pkItems.filter(function (p) { return p.id === id; })[0], locked);
+				});
+			});
+			Array.prototype.forEach.call(box.querySelectorAll('[data-pdel]'), function (b) {
+				b.addEventListener('click', function () {
+					if (!window.confirm(t('confirm_remove'))) { return; }
+					api('packages/' + b.getAttribute('data-pdel'), 'DELETE').then(function (r) {
+						if (r.ok) { listPackages(locked); } else { notice(box, pkError(r)); }
+					});
+				});
+			});
+		});
+	}
+
+	function pkForm(p, locked) {
+		p = p || { category: '', name: '', price: '', currency: pkItems.length ? (pkItems[0].currency || '') : '', price_type: 'monthly', price_note: '', commitment: '', features: [], order_url: '', lang: '', is_active: true };
+		var box = el('pk-form');
+		var cats = {};
+		pkItems.forEach(function (x) { cats[x.category] = true; });
+		var types = ['monthly', 'yearly', 'one_time', 'from', 'custom'].map(function (k) {
+			return '<option value="' + k + '"' + (p.price_type === k ? ' selected' : '') + '>' + esc(t('pk_type_' + k)) + '</option>';
+		}).join('');
+		var langs = [['', 'pk_lang_any'], ['ar', 'pk_lang_ar'], ['en', 'pk_lang_en']].map(function (x) {
+			return '<option value="' + x[0] + '"' + ((p.lang || '') === x[0] ? ' selected' : '') + '>' + esc(t(x[1])) + '</option>';
+		}).join('');
+		box.innerHTML = '<div class="ayla-import"><h4>' + esc(p.id ? t('edit') : t('pk_add')) + '</h4>' +
+			'<p><label>' + esc(t('pk_category')) + '<br><input type="text" id="pk-category" class="regular-text" list="pk-cats" value="' + esc(p.category) + '"></label>' +
+			'<datalist id="pk-cats">' + Object.keys(cats).map(function (c) { return '<option value="' + esc(c) + '">'; }).join('') + '</datalist></p>' +
+			'<p><label>' + esc(t('pk_name')) + '<br><input type="text" id="pk-name" class="regular-text" value="' + esc(p.name) + '"></label></p>' +
+			'<p><label>' + esc(t('pk_price')) + '<br><input type="number" id="pk-price" min="0" step="0.01" style="width:140px" value="' + esc(p.price === null ? '' : p.price) + '"></label> ' +
+			'<label>' + esc(t('pk_currency')) + '<br><input type="text" id="pk-currency" maxlength="3" style="width:80px" value="' + esc(p.currency || '') + '"></label> ' +
+			'<label>' + esc(t('pk_type')) + '<br><select id="pk-type">' + types + '</select></label></p>' +
+			'<p><label>' + esc(t('pk_note')) + '<br><input type="text" id="pk-note" class="large-text" value="' + esc(p.price_note || '') + '"></label></p>' +
+			'<p><label>' + esc(t('pk_commitment')) + '<br><input type="text" id="pk-commit" class="large-text" value="' + esc(p.commitment || '') + '"></label></p>' +
+			'<p><label>' + esc(t('pk_features')) + '<br><textarea id="pk-features" rows="7" class="large-text">' + esc((p.features || []).join('\n')) + '</textarea></label></p>' +
+			'<p><label>' + esc(t('pk_order_url')) + '<br><input type="url" id="pk-order" class="large-text" dir="ltr" placeholder="https://" value="' + esc(p.order_url || '') + '"></label></p>' +
+			'<p><label>' + esc(t('pk_language')) + '<br><select id="pk-lang">' + langs + '</select></label> ' +
+			'<label><input type="checkbox" id="pk-active"' + (p.is_active ? ' checked' : '') + '> ' + esc(t('active')) + '</label></p>' +
+			'<p><button type="button" class="button button-primary" id="pk-save">' + esc(t('save')) + '</button> <button type="button" class="button" id="pk-cancel-form">' + esc(t('cancel')) + '</button></p></div>';
+
+		el('pk-cancel-form').addEventListener('click', function () { box.innerHTML = ''; });
+		el('pk-save').addEventListener('click', function () {
+			var price = el('pk-price').value;
+			var payload = {
+				category: el('pk-category').value, name: el('pk-name').value,
+				price: price === '' ? null : price, currency: el('pk-currency').value || null, price_type: el('pk-type').value,
+				price_note: el('pk-note').value || null, commitment: el('pk-commit').value || null,
+				features: el('pk-features').value.split(/\r?\n/).map(function (s) { return s.trim(); }).filter(Boolean),
+				order_url: el('pk-order').value || null, lang: el('pk-lang').value || null, is_active: el('pk-active').checked
+			};
+			api(p.id ? 'packages/' + p.id : 'packages', p.id ? 'PUT' : 'POST', payload).then(function (r) {
+				if (r.ok) { listPackages(locked); } else { notice(box, pkError(r)); }
+			});
+		});
+	}
+
+	/* Reads one page of the site: the plugin fetches the page text, the service finds the packages in it with the AI model,
+	   and the owner reviews the draft before anything is saved. */
+	function pkRead(locked) {
+		var box = el('pk-read-box');
+		box.innerHTML = '<div class="ayla-import"><p>' + esc(t('loading')) + '</p></div>';
+		var form = new FormData();
+		form.append('action', 'ayla_price_pages');
+		form.append('nonce', D.nonce);
+		fetch(D.ajaxUrl, { method: 'POST', credentials: 'same-origin', body: form })
+			.then(function (r) { return r.json(); })
+			.catch(function () { return null; })
+			.then(function (res) {
+				var pages = (res && res.success && res.data.pages) || [];
+				var options = pages.map(function (p) {
+					return '<option value="' + esc(p.url) + '">' + esc(p.title) + (p.lang ? ' (' + esc(p.lang) + ')' : '') + '</option>';
+				}).join('');
+				box.innerHTML = '<div class="ayla-import">' +
+					'<p><label>' + esc(t('pk_pick_page')) + '<br><select id="pk-page">' + options + '</select></label></p>' +
+					'<p><label>' + esc(t('pk_or_url')) + '<br><input type="url" id="pk-url" class="regular-text" dir="ltr" placeholder="https://"></label></p>' +
+					'<p><button type="button" class="button button-primary" id="pk-go">' + esc(t('pk_read_go')) + '</button> <button type="button" class="button" id="pk-cancel">' + esc(t('cancel')) + '</button></p>' +
+					'<div id="pk-progress"></div></div>';
+				el('pk-cancel').addEventListener('click', function () { box.innerHTML = ''; });
+				el('pk-go').addEventListener('click', function () {
+					var url = el('pk-url').value.trim() || el('pk-page').value;
+					if (!url) { return; }
+					var progress = el('pk-progress');
+					el('pk-go').disabled = true;
+					progress.innerHTML = '<p class="ayla-sub">' + esc(t('pk_reading')) + '</p>';
+					var fail_ = function (message) { el('pk-go').disabled = false; progress.innerHTML = ''; notice(box, message); };
+
+					var body = new FormData();
+					body.append('action', 'ayla_page_text');
+					body.append('nonce', D.nonce);
+					body.append('url', url);
+					fetch(D.ajaxUrl, { method: 'POST', credentials: 'same-origin', body: body })
+						.then(function (r) { return r.json(); })
+						.catch(function () { return null; })
+						.then(function (page) {
+							if (!page || !page.success) { return fail_((page && page.data && page.data.message) || t('pk_page_unreadable')); }
+							api('packages/extract', 'POST', { text: page.data.text, url: page.data.url }).then(function (start) {
+								if (!start.ok) { return fail_(pkError(start)); }
+								var token = start.data.token;
+								var check = function (n) {
+									api('packages/extract/' + token, 'GET').then(function (r) {
+										if (!r.ok) { return fail_(pkError(r)); }
+										if (r.data.status === 'running') {
+											if (n > 90) { return fail_(t('pk_extract_failed')); }
+											return setTimeout(function () { check(n + 1); }, 3000);
+										}
+										if (r.data.status !== 'done') { return fail_(r.data.message || t('pk_extract_failed')); }
+										pkDraft(box, page.data.url, r.data, locked);
+									});
+								};
+								check(0);
+							});
+						});
+				});
+			});
+	}
+
+	function pkDraft(box, url, draft, locked) {
+		var items = draft.packages || [];
+		if (!items.length) { box.innerHTML = '<div class="ayla-import"><p>' + esc(t('pk_none_found')) + '</p></div>'; return; }
+		var replaced = pkItems.filter(function (p) { return p.source_url === url; }).length;
+		var last = null;
+		var rows = items.map(function (p, i) {
+			var head = p.category !== last ? '<h4 class="ayla-pk-cat">' + esc(p.category) + '</h4>' : '';
+			last = p.category;
+			return head + '<label class="ayla-import-item"><input type="checkbox" data-i="' + i + '" checked> <strong>' + esc(p.name) + '</strong> <span class="ayla-sub">' + esc(pkPrice(p)) +
+				(p.features.length ? ' / ' + esc(p.features.length) + ' ' + esc(t('pk_features_count')) : '') + (p.order_url ? ' / ' + esc(t('pk_order_url')) + ' &#10003;' : '') + '</span></label>';
+		}).join('');
+		box.innerHTML = '<div class="ayla-import"><p>' + esc(t('pk_found')) + '</p>' +
+			(replaced ? '<p class="ayla-sub">' + esc(t('pk_replace_note').replace('%d', replaced)) + '</p>' : '') + rows +
+			'<p><button type="button" class="button button-primary" id="pk-save-draft">' + esc(t('pk_save_selected')) + '</button> <button type="button" class="button" id="pk-cancel-draft">' + esc(t('cancel')) + '</button></p></div>';
+
+		el('pk-cancel-draft').addEventListener('click', function () { box.innerHTML = ''; });
+		el('pk-save-draft').addEventListener('click', function () {
+			var picked = Array.prototype.filter.call(box.querySelectorAll('input[data-i]'), function (c) { return c.checked; })
+				.map(function (c) { return items[parseInt(c.getAttribute('data-i'), 10)]; });
+			if (!picked.length) { return; }
+			el('pk-save-draft').disabled = true;
+			api('packages/import', 'POST', { lang: draft.lang, source_url: url, packages: picked }).then(function (r) {
+				if (!r.ok) { el('pk-save-draft').disabled = false; return notice(box, pkError(r)); }
+				listPackages(locked);
+				notice(el('ayla-view'), t('pk_saved') + ': ' + r.data.imported, 'success');
+			});
 		});
 	}
 
@@ -574,7 +778,7 @@
 				'<p><input type="text" id="s-name" placeholder="' + esc(t('name')) + '"> <input type="number" step="0.01" min="0" id="s-price" placeholder="' + esc(t('price')) + '" style="width:110px"> ' +
 				'<input type="text" id="s-cur" maxlength="3" placeholder="' + esc(t('currency')) + '" style="width:70px"> <input type="number" min="5" id="s-dur" placeholder="' + esc(t('duration_min')) + '" style="width:130px"> ' +
 				'<button class="button button-primary" id="s-add">' + esc(t('add_service')) + '</button></p>';
-			box.innerHTML = table([t('name'), t('price'), t('duration_min'), ''], rows) + form;
+			box.innerHTML = '<h3>' + esc(t('pk_other_services')) + '</h3>' + table([t('name'), t('price'), t('duration_min'), ''], rows) + form;
 
 			if (!locked) {
 				el('s-add').addEventListener('click', function () {
