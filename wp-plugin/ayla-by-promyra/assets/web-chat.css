@@ -12,10 +12,22 @@
   --ayla-whatsapp:#25d366;
   /* The logo is dark navy on a transparent background, so it always sits on this cream disc whatever the site's accent color is. */
   --ayla-logo-bg:#f8f3e8;
-  position:fixed;right:96px;bottom:20px;z-index:99990;
+  /* Where the widget sits. A visitor-facing page never sees these numbers: they come from the Ayla settings of the site. */
+  --ayla-x:96px;--ayla-y:20px;--ayla-lh:62px;
+  position:fixed;z-index:99990;
   font-family:var(--ayla-font);color:var(--ayla-text);
   font-size:14.5px;line-height:1.55;
 }
+.ayla-chat--pos-br{right:var(--ayla-x);bottom:var(--ayla-y)}
+.ayla-chat--pos-bl{left:var(--ayla-x);bottom:var(--ayla-y)}
+.ayla-chat--pos-tr{right:var(--ayla-x);top:calc(var(--ayla-y) + var(--wp-admin--admin-bar--height,0px))}
+.ayla-chat--pos-tl{left:var(--ayla-x);top:calc(var(--ayla-y) + var(--wp-admin--admin-bar--height,0px))}
+.ayla-chat__launch{display:flex;flex-direction:column;align-items:flex-end}
+.ayla-chat--pos-bl .ayla-chat__launch,.ayla-chat--pos-tl .ayla-chat__launch{align-items:flex-start}
+.ayla-chat--style-pair{--ayla-lh:50px}
+.ayla-chat--style-card{--ayla-lh:112px}
+.ayla-chat--style-stack{--ayla-lh:122px}
+.ayla-chat a{text-decoration:none}
 
 /* ---- Launcher ---- */
 .ayla-chat__toggle{
@@ -29,12 +41,12 @@
 .ayla-chat__pulse{position:absolute;inset:0;border-radius:50%;pointer-events:none;animation:ayla-pulse 2.6s infinite}
 .ayla-chat--open .ayla-chat__pulse{animation:none}
 /* A reply from the team arrived while the window was closed. */
-.ayla-chat--unread .ayla-chat__toggle::after{content:"";position:absolute;top:2px;right:2px;width:14px;height:14px;border-radius:50%;background:#e5484d;border:2px solid var(--ayla-surface)}
+.ayla-chat--unread .ayla-chat__opener::after{content:"";position:absolute;top:2px;right:2px;width:14px;height:14px;border-radius:50%;background:#e5484d;border:2px solid var(--ayla-surface)}
 @keyframes ayla-pulse{0%{box-shadow:0 0 0 0 color-mix(in srgb,var(--ayla-accent) 45%,transparent)}70%{box-shadow:0 0 0 14px transparent}100%{box-shadow:0 0 0 0 transparent}}
 
 /* ---- Panel ---- */
 .ayla-chat__panel{
-  position:absolute;right:0;bottom:76px;width:min(392px,calc(100vw - 32px));
+  position:absolute;bottom:calc(100% + 14px);width:min(392px,calc(100vw - 32px));
   max-height:calc(100vh - 110px);max-height:calc(100dvh - 110px);
   display:flex;flex-direction:column;overflow:hidden;
   background:var(--ayla-surface);border:1px solid var(--ayla-border);
@@ -42,6 +54,10 @@
   box-shadow:0 24px 60px rgba(10,20,40,.22),0 6px 18px rgba(10,20,40,.12);
   animation:ayla-open .22s ease;
 }
+/* The panel opens on the side of the launcher that has room, and lines up with the launcher's edge. */
+.ayla-chat--pos-br .ayla-chat__panel,.ayla-chat--pos-tr .ayla-chat__panel{right:0}
+.ayla-chat--pos-bl .ayla-chat__panel,.ayla-chat--pos-tl .ayla-chat__panel{left:0}
+.ayla-chat--pos-tr .ayla-chat__panel,.ayla-chat--pos-tl .ayla-chat__panel{bottom:auto;top:calc(100% + 14px)}
 /* display:flex above would otherwise override the hidden attribute and keep the panel on screen. */
 .ayla-chat__panel[hidden]{display:none}
 .ayla-chat--large .ayla-chat__panel{width:min(540px,calc(100vw - 32px))}
@@ -157,19 +173,90 @@
 .ayla-chat__brand a{color:inherit;text-decoration:none}
 .ayla-chat__brand a:hover{text-decoration:underline}
 
+/* ---- Launcher styles ---- */
+a.ayla-chat__toggle{display:grid;place-items:center;color:#fff}
+.ayla-chat__toggle--wa{background:var(--ayla-whatsapp)}
+.ayla-chat__toggle--wa svg{width:32px;height:32px}
+
+/* Two buttons side by side, always visible. */
+.ayla-chat__pair{display:flex;gap:10px;flex-wrap:wrap;justify-content:flex-end}
+.ayla-chat--pos-bl .ayla-chat__pair,.ayla-chat--pos-tl .ayla-chat__pair{justify-content:flex-start}
+.ayla-chat__pill{
+  position:relative;display:inline-flex;align-items:center;gap:9px;height:50px;padding-block:0;padding-inline:14px 20px;
+  border:0;border-radius:999px;cursor:pointer;font:inherit;font-weight:700;font-size:14.5px;white-space:nowrap;
+  box-shadow:0 6px 16px rgba(10,20,40,.22);transition:transform .18s ease,box-shadow .18s ease;
+}
+.ayla-chat__pill:is(:hover,:focus-visible){transform:translateY(-2px);box-shadow:0 10px 22px rgba(10,20,40,.26)}
+.ayla-chat__pill--chat{background:var(--ayla-accent);color:var(--ayla-on-accent)}
+.ayla-chat__pill--wa{background:var(--ayla-whatsapp);color:#fff}
+.ayla-chat__pill-ico{display:grid;place-items:center;width:24px;height:24px}
+.ayla-chat__pill-ico svg{width:22px;height:22px}
+
+/* Just a container holding the two choices. */
+.ayla-chat__card{
+  box-sizing:border-box;display:flex;flex-direction:column;gap:8px;padding:10px;
+  background:var(--ayla-surface);border:1px solid var(--ayla-border);border-radius:calc(var(--ayla-radius) + 4px);
+  box-shadow:0 12px 32px rgba(10,20,40,.18);
+}
+.ayla-chat__cardbtn{
+  position:relative;display:flex;align-items:center;justify-content:flex-start;gap:10px;height:42px;padding-block:0;padding-inline:14px 18px;border:0;
+  border-radius:calc(var(--ayla-radius) - 2px);font:inherit;font-weight:700;font-size:14px;white-space:nowrap;cursor:pointer;transition:filter .15s ease;
+}
+.ayla-chat__cardbtn .ayla-chat__pill-ico{width:22px;height:22px}
+.ayla-chat__cardbtn .ayla-chat__pill-ico svg{width:20px;height:20px}
+.ayla-chat__cardbtn:is(:hover,:focus-visible){filter:brightness(1.07)}
+.ayla-chat__cardbtn--chat{background:var(--ayla-accent);color:var(--ayla-on-accent)}
+.ayla-chat__cardbtn--wa{background:var(--ayla-whatsapp);color:#fff}
+
+/* Two round icon buttons, one above the other. */
+.ayla-chat__stack{display:flex;flex-direction:column;gap:10px;align-items:center}
+.ayla-chat__roundbtn{
+  position:relative;display:grid;place-items:center;width:56px;height:56px;padding:0;border:0;border-radius:50%;cursor:pointer;
+  box-shadow:0 6px 16px rgba(10,20,40,.22);transition:transform .18s ease,box-shadow .18s ease;
+}
+.ayla-chat__roundbtn svg{width:28px;height:28px}
+.ayla-chat__roundbtn:is(:hover,:focus-visible){transform:translateY(-2px);box-shadow:0 10px 22px rgba(10,20,40,.26)}
+.ayla-chat__roundbtn--chat{background:var(--ayla-accent);color:var(--ayla-on-accent)}
+.ayla-chat__roundbtn--wa{background:var(--ayla-whatsapp);color:#fff}
+
+/* While the window is open the extra buttons step aside, so the page is not crowded; the window takes their place. */
+.ayla-chat--open:not(.ayla-chat--style-bubble) .ayla-chat__launch{display:none}
+.ayla-chat--open:not(.ayla-chat--style-bubble) .ayla-chat__panel{bottom:0}
+.ayla-chat--open:not(.ayla-chat--style-bubble).ayla-chat--pos-tr .ayla-chat__panel,
+.ayla-chat--open:not(.ayla-chat--style-bubble).ayla-chat--pos-tl .ayla-chat__panel{bottom:auto;top:0}
+
+/* The round button opens a short menu of the two choices. */
+.ayla-chat__dialmenu{display:none;flex-direction:column;gap:10px;align-items:flex-end;margin-bottom:12px}
+.ayla-chat--pos-bl .ayla-chat__dialmenu,.ayla-chat--pos-tl .ayla-chat__dialmenu{align-items:flex-start}
+.ayla-chat--dial-open .ayla-chat__dialmenu{display:flex;animation:ayla-open .18s ease}
+/* From the top of the screen the menu opens downwards. */
+.ayla-chat--pos-tr .ayla-chat__launch,.ayla-chat--pos-tl .ayla-chat__launch{flex-direction:column-reverse}
+.ayla-chat--pos-tr .ayla-chat__dialmenu,.ayla-chat--pos-tl .ayla-chat__dialmenu{margin-bottom:0;margin-top:12px}
+@media (prefers-reduced-motion:reduce){.ayla-chat--dial-open .ayla-chat__dialmenu{animation:none}.ayla-chat__pill,.ayla-chat__cardbtn{transition:none}}
+
 /* ---- Small screens ---- */
 @media (max-width:1260px){
-  .ayla-chat{right:16px;bottom:calc(82px + env(safe-area-inset-bottom,0px))}
+  /* Automatic spacing only; a distance typed in the settings is kept as it is. */
+  .ayla-chat:not(.ayla-chat--cx){--ayla-x:16px}
+  .ayla-chat:not(.ayla-chat--cy).ayla-chat--pos-br,.ayla-chat:not(.ayla-chat--cy).ayla-chat--pos-bl{--ayla-y:calc(82px + env(safe-area-inset-bottom,0px))}
+  .ayla-chat:not(.ayla-chat--cy).ayla-chat--pos-tr,.ayla-chat:not(.ayla-chat--cy).ayla-chat--pos-tl{--ayla-y:16px}
   /* The launcher sits higher here, so the panel has less room above it. */
   .ayla-chat__panel{max-height:calc(100vh - 190px);max-height:calc(100dvh - 190px)}
 }
 @media (max-width:480px){
   /* Anchored by both edges instead of a width, so a scrollbar or a notch can never push it off screen. */
-  .ayla-chat__panel,.ayla-chat--large .ayla-chat__panel{
+  .ayla-chat .ayla-chat__panel,.ayla-chat.ayla-chat--large .ayla-chat__panel{
     position:fixed;left:12px;right:12px;width:auto;
-    bottom:calc(158px + env(safe-area-inset-bottom,0px));
+    bottom:calc(var(--ayla-y) + var(--ayla-lh) + 14px);top:auto;
     max-height:calc(100vh - 190px);max-height:calc(100dvh - 190px);
   }
+  .ayla-chat.ayla-chat--pos-tr .ayla-chat__panel,.ayla-chat.ayla-chat--pos-tl .ayla-chat__panel{
+    bottom:auto;top:calc(var(--ayla-y) + var(--wp-admin--admin-bar--height,0px) + var(--ayla-lh) + 14px);
+  }
+  /* The extra buttons are hidden while the window is open, so it sits where they were. */
+  .ayla-chat.ayla-chat--open:not(.ayla-chat--style-bubble) .ayla-chat__panel{bottom:var(--ayla-y)}
+  .ayla-chat.ayla-chat--open:not(.ayla-chat--style-bubble).ayla-chat--pos-tr .ayla-chat__panel,
+  .ayla-chat.ayla-chat--open:not(.ayla-chat--style-bubble).ayla-chat--pos-tl .ayla-chat__panel{bottom:auto;top:calc(var(--ayla-y) + var(--wp-admin--admin-bar--height,0px))}
   .ayla-chat__messages,.ayla-chat--large .ayla-chat__messages{max-height:52vh}
   /* The panel already uses the full width here, so there is nothing to expand. */
   .ayla-chat__icon[data-size-toggle]{display:none}

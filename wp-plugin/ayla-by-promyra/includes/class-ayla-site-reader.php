@@ -438,6 +438,8 @@ class Ayla_Site_Reader {
 		}
 		$content = preg_replace( '#<(' . $removed . ')\b[^>]*>.*?</\1>#is', ' ', $content );
 		$content = preg_replace( '#<\s*br\b[^>]*>#i', "\n", $content );
+		// A table row stays on one line, so "Included / Not included" cells remain tied to the feature they belong to.
+		$content = preg_replace( '#</\s*(td|th)\s*>\s*(?=<\s*(td|th)\b)#i', ' | ', $content );
 		$content = preg_replace( '#</\s*(p|h[1-6]|li|div|section|article|tr|dt|dd|ul|ol)>#i', "\n", $content );
 		$content = html_entity_decode( wp_strip_all_tags( $content ), ENT_QUOTES | ENT_HTML5, 'UTF-8' );
 		$content = preg_replace( '/[\x{200E}\x{200F}\x{202A}-\x{202E}\x{2066}-\x{2069}]/u', '', $content );
@@ -445,7 +447,7 @@ class Ayla_Site_Reader {
 		$content = preg_replace( '/[ \t]*\n[ \t]*/u', "\n", $content );
 		$content = trim( preg_replace( '/\n{3,}/u', "\n\n", $content ) );
 
-		return mb_substr( $content, 0, 20000 );
+		return mb_substr( $content, 0, 40000 );
 	}
 
 	private static function about() {

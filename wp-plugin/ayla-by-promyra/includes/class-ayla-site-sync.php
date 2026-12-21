@@ -92,7 +92,7 @@ class Ayla_Site_Sync {
 
 		$ok = self::run();
 
-		wp_safe_redirect( admin_url( 'admin.php?page=' . Ayla_Admin::SETTINGS_SLUG . '&synced=' . ( $ok ? '1' : '0' ) ) );
+		wp_safe_redirect( admin_url( 'admin.php?page=' . self::LEARNING_SLUG . '&synced=' . ( $ok ? '1' : '0' ) ) );
 		exit;
 	}
 

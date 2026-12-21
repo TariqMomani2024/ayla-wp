@@ -73,9 +73,8 @@
 			'</div>';
 	}
 
-	/* ---------- App shell ---------- */
+	/* ---------- Page ---------- */
 
-	var state = { tab: 'overview', account: null };
 	var root;
 
 	function boot() {
@@ -92,46 +91,14 @@
 		});
 	}
 
+	/* Each dashboard page is its own WordPress page; PHP names the view to draw in data-page. */
 	function initApp() {
-		root.innerHTML = '<p>' + esc(t('loading')) + '</p>';
-		api('account', 'GET').then(function (res) {
-			if (!res.ok) {
-				root.innerHTML = '<div class="notice notice-error"><p>' + esc((res.error && res.error.message) || t('error_generic')) + '</p></div>';
-				return;
-			}
-			state.account = res.data;
-			renderShell();
-			show('overview');
-		});
-	}
-
-	function renderShell() {
-		var a = state.account;
-		var tabs = [['overview', 'tab_overview'], ['leads', 'tab_leads'], ['conversations', 'tab_conversations']];
-		// With the clinic's own booking add-on, appointments are managed there (calendar and each doctor's page).
-		// Without any booking system the customer asks for a meeting and the team confirms it, so the tab lists requests.
-		var modules = (a.category && a.category.wp_modules) || [];
-		if (!D.integrated && modules.indexOf('appointments') !== -1) { tabs.splice(2, 0, ['appointments', modules.indexOf('specialists') === -1 ? 'tab_requests' : 'tab_appointments']); }
-		if (a.category && (a.category.wp_modules || []).indexOf('specialists') !== -1) { tabs.push(['doctors', 'tab_doctors']); }
-		tabs.push(['business', 'tab_business']);
-		var nav = tabs.map(function (x) { return '<a href="#" class="nav-tab" data-tab="' + x[0] + '">' + esc(t(x[1])) + '</a>'; }).join('');
-		var sub = a.expires_at ? '<span class="ayla-sub">' + esc(t('subscription')) + ': ' + esc(t('expires_on')) + ' ' + esc(a.expires_at) + (a.days_left !== null ? ' (' + esc(a.days_left) + ' ' + esc(t('days_left')) + ')' : '') + '</span>' : '';
-		root.innerHTML = '<div class="ayla-top"><strong>' + esc(a.name) + '</strong> ' + sub + '</div><h2 class="nav-tab-wrapper">' + nav + '</h2><div id="ayla-view"></div>';
-		root.addEventListener('click', function (e) {
-			var tab = e.target.closest('[data-tab]');
-			if (tab) { e.preventDefault(); show(tab.getAttribute('data-tab')); }
-		});
-	}
-
-	function show(tab) {
-		state.tab = tab;
-		Array.prototype.forEach.call(root.querySelectorAll('.nav-tab'), function (n) {
-			n.classList.toggle('nav-tab-active', n.getAttribute('data-tab') === tab);
-		});
 		var view = el('ayla-view');
+		var renderers = { overview: overview, leads: leads, appointments: appointments, conversations: conversations, doctors: doctors, business: business, services: services, faqs: faqs };
+		var draw = renderers[view.getAttribute('data-page')];
+		if (!draw) { return; }
 		view.innerHTML = '<p>' + esc(t('loading')) + '</p>';
-		var renderers = { overview: overview, leads: leads, appointments: appointments, conversations: conversations, doctors: doctors, business: business };
-		renderers[tab](view);
+		draw(view);
 	}
 
 	function fail(view, res) {
@@ -319,10 +286,10 @@
 				return '<div class="ayla-msg ' + (m.direction === 'in' ? 'in' : 'out') + '">' + rich(m.body) + '<small>' + esc((m.at || '').replace('T', ' ').slice(0, 16)) + '</small></div>';
 			}).join('');
 			view.innerHTML = '<p><button class="button" id="ayla-back">' + esc(t('back')) + '</button> <button class="button button-primary" id="ayla-resume">' + esc(t('resume_ayla')) + '</button></p><div class="ayla-thread">' + (msgs || '<p class="ayla-empty">' + esc(t('empty')) + '</p>') + '</div>';
-			el('ayla-back').addEventListener('click', function () { show('conversations'); });
+			el('ayla-back').addEventListener('click', function () { conversations(view); });
 			el('ayla-resume').addEventListener('click', function () {
 				api('conversations/' + id + '/resume', 'POST', {}).then(function (r) {
-					if (r.ok) { show('conversations'); } else { notice(view, (r.error && r.error.message) || t('error_generic')); }
+					if (r.ok) { conversations(view); } else { notice(view, (r.error && r.error.message) || t('error_generic')); }
 				});
 			});
 		});
@@ -526,8 +493,7 @@
 				((a.category && (a.category.wp_modules || []).indexOf('emergency') !== -1) ? field('b-emerg', t('emergency_contact'), a.emergency_contact) : '') +
 				'<p><label>' + esc(t('days_off')) + '<br><textarea id="b-off" rows="3" class="large-text" dir="ltr">' + esc((a.days_off || []).join('\n')) + '</textarea></label></p>' +
 				'<h4>' + esc(t('working_hours')) + '</h4>' + hoursEditor('b', a.hours) +
-				'<p><button class="button button-primary" id="b-save">' + esc(t('save')) + '</button></p></div>' +
-				'<div class="ayla-card" id="ayla-services"></div><div class="ayla-card" id="ayla-faqs"></div>';
+				'<p><button class="button button-primary" id="b-save">' + esc(t('save')) + '</button></p></div>';
 
 			el('b-fill').addEventListener('click', function () {
 				var button = el('b-fill');
@@ -567,10 +533,20 @@
 					notice(view, r.ok ? t('saved') : ((r.error && r.error.message) || t('error_generic')), r.ok ? 'success' : 'error');
 				});
 			});
-
-			listServices(a.locks && a.locks.prices);
-			listFaqs();
 		});
+	}
+
+	function services(view) {
+		view.innerHTML = '<div class="ayla-card" id="ayla-services"></div>';
+		api('account', 'GET').then(function (res) {
+			if (!res.ok) { return fail(view, res); }
+			listServices(res.data.locks && res.data.locks.prices);
+		});
+	}
+
+	function faqs(view) {
+		view.innerHTML = '<div class="ayla-card" id="ayla-faqs"></div>';
+		listFaqs();
 	}
 
 	function field(id, label, value) {
@@ -598,7 +574,7 @@
 				'<p><input type="text" id="s-name" placeholder="' + esc(t('name')) + '"> <input type="number" step="0.01" min="0" id="s-price" placeholder="' + esc(t('price')) + '" style="width:110px"> ' +
 				'<input type="text" id="s-cur" maxlength="3" placeholder="' + esc(t('currency')) + '" style="width:70px"> <input type="number" min="5" id="s-dur" placeholder="' + esc(t('duration_min')) + '" style="width:130px"> ' +
 				'<button class="button button-primary" id="s-add">' + esc(t('add_service')) + '</button></p>';
-			box.innerHTML = '<h3>' + esc(t('services_prices')) + '</h3>' + table([t('name'), t('price'), t('duration_min'), ''], rows) + form;
+			box.innerHTML = table([t('name'), t('price'), t('duration_min'), ''], rows) + form;
 
 			if (!locked) {
 				el('s-add').addEventListener('click', function () {
@@ -626,7 +602,7 @@
 			var rows = res.data.items.map(function (f) {
 				return '<tr><td>' + esc(f.question) + '</td><td>' + esc(f.answer) + '</td><td><button class="button" data-fdel="' + f.id + '">' + esc(t('remove')) + '</button></td></tr>';
 			});
-			box.innerHTML = '<h3>' + esc(t('faqs')) + '</h3>' +
+			box.innerHTML =
 				'<p><button type="button" class="button" id="f-import">' + esc(t('import_faqs')) + '</button></p><div id="f-import-box"></div>' +
 				table([t('question'), t('answer'), ''], rows) +
 				'<p><input type="text" id="f-q" class="regular-text" placeholder="' + esc(t('question')) + '"></p>' +

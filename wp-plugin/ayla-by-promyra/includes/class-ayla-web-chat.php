@@ -74,13 +74,16 @@ class Ayla_Web_Chat {
 
 		wp_enqueue_style( 'ayla-web-chat', AYLA_PLUGIN_URL . 'assets/web-chat.css', array(), $style_version );
 		wp_enqueue_script( 'ayla-web-chat', AYLA_PLUGIN_URL . 'assets/web-chat.js', array(), $script_version, true );
-		$lang = self::language();
-		$copy = array(
+		$lang   = self::language();
+		$widget = Ayla_Widget::for_js();
+		$copy   = array(
 			'ar' => array(
 				'title' => 'المساعد الذكي', 'online' => 'متصل الآن', 'messageLabel' => 'كيف يمكنني مساعدتك؟', 'messagePlaceholder' => 'اكتب رسالتك...', 'send' => 'إرسال', 'genericError' => 'تعذر إرسال الرسالة الآن. يرجى المحاولة لاحقاً.', 'whatsapp' => 'التواصل عبر واتساب', 'chatHere' => 'المحادثة هنا', 'chooseTitle' => 'كيف تحب أن نتواصل؟', 'expand' => 'تكبير المحادثة', 'shrink' => 'تصغير المحادثة', 'close' => 'إغلاق المحادثة', 'newChat' => 'محادثة جديدة',
+				'chatNow' => 'تحدث معنا', 'whatsappShort' => 'واتساب', 'cardTitle' => 'كيف نساعدك؟', 'cardText' => 'اختر الطريقة الأنسب للتواصل', 'minimize' => 'تصغير', 'openMenu' => 'خيارات التواصل',
 			),
 			'en' => array(
 				'title' => 'Smart assistant', 'online' => 'Online now', 'messageLabel' => 'How can I help?', 'messagePlaceholder' => 'Write your message...', 'send' => 'Send', 'genericError' => 'Your message could not be sent. Please try again later.', 'whatsapp' => 'Continue on WhatsApp', 'chatHere' => 'Chat here', 'chooseTitle' => 'How would you like to continue?', 'expand' => 'Expand chat', 'shrink' => 'Shrink chat', 'close' => 'Close chat', 'newChat' => 'New conversation',
+				'chatNow' => 'Chat with us', 'whatsappShort' => 'WhatsApp', 'cardTitle' => 'How can we help?', 'cardText' => 'Choose the way that suits you', 'minimize' => 'Minimize', 'openMenu' => 'Contact options',
 			),
 		);
 		wp_localize_script( 'ayla-web-chat', 'AylaWebChat', array(
@@ -89,7 +92,8 @@ class Ayla_Web_Chat {
 			'lang'        => $lang,
 			'i18n'        => $copy,
 			'logoUrl'     => add_query_arg( 'v', (string) filemtime( AYLA_PLUGIN_DIR . 'assets/ayla-logo.png' ), AYLA_PLUGIN_URL . 'assets/ayla-logo.png' ),
-			'whatsappUrl' => self::whatsapp_url(),
+			'widget'      => $widget,
+			'whatsappUrl' => 'chat' === $widget['mode'] ? '' : self::whatsapp_url(),
 		) );
 	}
 

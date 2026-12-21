@@ -6,6 +6,9 @@ if ( ! defined( 'WP_UNINSTALL_PLUGIN' ) ) {
 }
 
 delete_option( 'ayla_settings' );
+delete_option( 'ayla_widget' );
+delete_option( 'ayla_account_cache' );
+delete_transient( 'ayla_account_cache' );
 delete_option( 'ayla_site_sync' );
 delete_option( 'ayla_bridge_secret' );
 wp_clear_scheduled_hook( 'ayla_site_sync_run' );

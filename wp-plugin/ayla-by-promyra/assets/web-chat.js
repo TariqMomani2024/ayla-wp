@@ -21,7 +21,9 @@
         expand: '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg>',
         shrink: '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M4 14h6v6M20 10h-6V4M14 10l7-7M3 21l7-7"/></svg>',
         close: '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M6 6l12 12M18 6L6 18"/></svg>',
-        compose: '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M12 20h9M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>'
+        compose: '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M12 20h9M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>',
+        chat: '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M21 11.5a8.4 8.4 0 0 1-12.3 7.4L3 20.5l1.6-5.3A8.4 8.4 0 1 1 21 11.5z"/></svg>',
+        whatsapp: '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path fill="currentColor" d="M17.47 14.38c-.3-.15-1.76-.87-2.03-.97-.27-.1-.47-.15-.67.15-.2.3-.77.97-.94 1.16-.17.2-.35.22-.64.08-.3-.15-1.26-.46-2.39-1.48-.88-.79-1.48-1.76-1.65-2.06-.17-.3-.02-.46.13-.6.13-.13.3-.35.45-.52.15-.17.2-.3.3-.5.1-.2.05-.37-.03-.52-.07-.15-.67-1.61-.92-2.2-.24-.58-.49-.5-.67-.51h-.57c-.2 0-.52.07-.8.37-.27.3-1.04 1.02-1.04 2.48 0 1.46 1.07 2.88 1.21 3.07.15.2 2.1 3.2 5.08 4.49.71.3 1.26.49 1.69.63.71.23 1.36.2 1.87.12.57-.09 1.76-.72 2-1.41.25-.7.25-1.29.17-1.41-.07-.13-.27-.2-.57-.35zM12.05 21.8h-.01a9.87 9.87 0 0 1-5.03-1.38l-.36-.21-3.74.98 1-3.65-.24-.37a9.86 9.86 0 0 1-1.51-5.26c0-5.45 4.44-9.88 9.89-9.88 2.64 0 5.12 1.03 6.99 2.9a9.82 9.82 0 0 1 2.89 7c0 5.45-4.44 9.89-9.88 9.89zm8.41-18.3A11.8 11.8 0 0 0 12.05 0C5.5 0 .16 5.34.16 11.89c0 2.1.55 4.14 1.59 5.95L.06 24l6.3-1.65a11.88 11.88 0 0 0 5.68 1.45h.01c6.55 0 11.89-5.34 11.9-11.89 0-3.18-1.24-6.16-3.49-8.41z"/></svg>'
     };
 
     if (store.get('aylaChatFlowVersion') !== '3') {
@@ -71,9 +73,72 @@
         return null;
     }
 
+    var widget = AylaWebChat.widget || {};
+    var mode = ['both', 'chat', 'whatsapp'].indexOf(widget.mode) > -1 ? widget.mode : 'both';
+    var style = ['bubble', 'card', 'pair', 'stack', 'dial'].indexOf(widget.style) > -1 ? widget.style : 'bubble';
+    var position = ['br', 'bl', 'tr', 'tl'].indexOf(widget.position) > -1 ? widget.position : 'br';
+    var whatsappUrl = AylaWebChat.whatsappUrl || null;
+    var hasChat = mode !== 'whatsapp';
+    var hasWhatsApp = mode !== 'chat' && !!whatsappUrl;
+    // WhatsApp-only without a WhatsApp link (not switched on in the Ayla service) leaves nothing to show.
+    if (!hasChat && !hasWhatsApp) { return; }
+    // The speed dial and the stacked icons need two choices; with one channel they are a plain button.
+    if ((style === 'dial' || style === 'stack') && !(hasChat && hasWhatsApp)) { style = 'bubble'; }
+
     var root = document.createElement('section');
-    root.className = 'ayla-chat';
-    root.innerHTML = '<button class="ayla-chat__toggle" type="button" aria-expanded="false"><img src="' + AylaWebChat.logoUrl + '" alt=""><span class="ayla-chat__pulse"></span></button>' +
+    root.className = 'ayla-chat ayla-chat--style-' + style + ' ayla-chat--pos-' + position;
+    // A blank offset keeps the automatic spacing (which also adapts to small screens); a number is used as typed.
+    if (widget.offsetX !== null && widget.offsetX !== undefined && widget.offsetX !== '') {
+        root.classList.add('ayla-chat--cx'); root.style.setProperty('--ayla-x', (parseInt(widget.offsetX, 10) || 0) + 'px');
+    }
+    if (widget.offsetY !== null && widget.offsetY !== undefined && widget.offsetY !== '') {
+        root.classList.add('ayla-chat--cy'); root.style.setProperty('--ayla-y', (parseInt(widget.offsetY, 10) || 0) + 'px');
+    }
+
+    function mk(tag, cls, html, attrs) {
+        var node = document.createElement(tag);
+        if (cls) { node.className = cls; }
+        if (html) { node.innerHTML = html; }
+        Object.keys(attrs || {}).forEach(function (k) { node.setAttribute(k, attrs[k]); });
+        return node;
+    }
+    function chatButton(cls, html, label) { return mk('button', cls + ' ayla-chat__opener', html, label ? { type: 'button', 'data-chat-open': '1', 'data-la': label } : { type: 'button', 'data-chat-open': '1' }); }
+    function whatsappLink(cls, html, label) { var attrs = { href: whatsappUrl, target: '_blank', rel: 'noopener noreferrer', 'data-wa': '1' }; if (label) { attrs['data-la'] = label; } return mk('a', cls, html, attrs); }
+    var logo = '<img src="' + AylaWebChat.logoUrl + '" alt="">';
+    function pill(cls, icon, key) { return '<span class="ayla-chat__pill-ico">' + icon + '</span><span data-l="' + key + '"></span>'; }
+
+    // The launcher: what the visitor sees before opening anything. The chat window itself is the same in every style.
+    var launch = mk('div', 'ayla-chat__launch');
+    if (style === 'bubble') {
+        if (hasChat) { launch.appendChild(chatButton('ayla-chat__toggle', logo + '<span class="ayla-chat__pulse"></span>', 'title')); }
+        else { launch.appendChild(whatsappLink('ayla-chat__toggle ayla-chat__toggle--wa', ICONS.whatsapp + '<span class="ayla-chat__pulse"></span>', 'whatsapp')); }
+    } else if (style === 'pair') {
+        var pair = mk('div', 'ayla-chat__pair');
+        if (hasChat) { pair.appendChild(chatButton('ayla-chat__pill ayla-chat__pill--chat', pill('', ICONS.chat, 'chatNow'))); }
+        if (hasWhatsApp) { pair.appendChild(whatsappLink('ayla-chat__pill ayla-chat__pill--wa', pill('', ICONS.whatsapp, 'whatsappShort'))); }
+        launch.appendChild(pair);
+    } else if (style === 'card') {
+        // Just a container holding the two choices; the window replaces it while it is open.
+        var card = mk('div', 'ayla-chat__card');
+        if (hasChat) { card.appendChild(chatButton('ayla-chat__cardbtn ayla-chat__cardbtn--chat', pill('', ICONS.chat, 'chatNow'))); }
+        if (hasWhatsApp) { card.appendChild(whatsappLink('ayla-chat__cardbtn ayla-chat__cardbtn--wa', pill('', ICONS.whatsapp, 'whatsappShort'))); }
+        launch.appendChild(card);
+    } else if (style === 'stack') {
+        // Two round icon buttons, one above the other.
+        var stack = mk('div', 'ayla-chat__stack');
+        if (hasChat) { stack.appendChild(chatButton('ayla-chat__roundbtn ayla-chat__roundbtn--chat', ICONS.chat, 'chatNow')); }
+        if (hasWhatsApp) { stack.appendChild(whatsappLink('ayla-chat__roundbtn ayla-chat__roundbtn--wa', ICONS.whatsapp, 'whatsappShort')); }
+        launch.appendChild(stack);
+    } else if (style === 'dial') {
+        var menu = mk('div', 'ayla-chat__dialmenu');
+        menu.appendChild(chatButton('ayla-chat__pill ayla-chat__pill--chat', pill('', ICONS.chat, 'chatNow')));
+        menu.appendChild(whatsappLink('ayla-chat__pill ayla-chat__pill--wa', pill('', ICONS.whatsapp, 'whatsappShort')));
+        launch.appendChild(menu);
+        launch.appendChild(mk('button', 'ayla-chat__toggle', logo + '<span class="ayla-chat__pulse"></span>', { type: 'button', 'data-dial': '1', 'aria-expanded': 'false', 'data-la': 'openMenu' }));
+    }
+    root.appendChild(launch);
+
+    var panelHTML =
         '<div class="ayla-chat__panel" role="dialog" aria-modal="false" hidden>' +
         '<div class="ayla-chat__head">' +
         '<span class="ayla-chat__avatar"><img src="' + AylaWebChat.logoUrl + '" alt=""><span class="ayla-chat__dot"></span></span>' +
@@ -87,12 +152,30 @@
         '<div class="ayla-chat__row"><input id="ayla-chat-input" name="message" maxlength="2000" required dir="auto" autocomplete="off">' +
         '<button type="submit" class="ayla-chat__send"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false"><path fill="currentColor" d="M3.4 20.4l17.8-7.6c.9-.4.9-1.7 0-2.1L3.4 3.1c-.7-.3-1.5.2-1.5 1l0 4.7c0 .5.4.9.9 1l11.2 2.2L2.8 14.2c-.5.1-.9.5-.9 1l0 4.2c0 .8.8 1.3 1.5 1z"></path></svg></button></div></form>' +
         '<small class="ayla-chat__brand"><a href="https://promyra.ae" target="_blank" rel="noopener noreferrer">Ayla by Promyra Digital Solutions</a></small></div>';
+    if (hasChat) { root.insertAdjacentHTML('beforeend', panelHTML); }
     document.body.appendChild(root);
 
-    var toggle = root.querySelector('.ayla-chat__toggle'), panel = root.querySelector('.ayla-chat__panel'), messages = root.querySelector('.ayla-chat__messages'), form = root.querySelector('form');
+    // Static labels of the launcher follow the visitor's language like the rest of the widget.
+    function labelLauncher() {
+        Array.prototype.forEach.call(root.querySelectorAll('[data-l]'), function (n) { n.textContent = L(n.getAttribute('data-l')); });
+        Array.prototype.forEach.call(root.querySelectorAll('[data-la]'), function (n) { n.setAttribute('aria-label', L(n.getAttribute('data-la'))); n.setAttribute('title', L(n.getAttribute('data-la'))); });
+        launch.setAttribute('dir', state.lang === 'ar' ? 'rtl' : 'ltr');
+    }
+
+    // Nothing but WhatsApp: no window, no conversation, no polling.
+    if (!hasChat) {
+        adoptTheme();
+        labelLauncher();
+        return;
+    }
+
+    var toggle = root.querySelector('[data-chat-open]'), panel = root.querySelector('.ayla-chat__panel'), messages = root.querySelector('.ayla-chat__messages'), form = root.querySelector('form');
+    var openers = root.querySelectorAll('[data-chat-open]');
+    var focusTarget = root.querySelector('.ayla-chat__toggle') || toggle;
     var input = form.elements.message, submit = form.querySelector('button[type=submit]'), sizeButton = root.querySelector('[data-size-toggle]'), closeButton = root.querySelector('[data-close]'), newButton = root.querySelector('[data-new]');
     var lastWhatsApp = null;
-    var whatsappUrl = AylaWebChat.whatsappUrl || null;
+    // The channel choice inside the window belongs to the round button; the other styles show both channels up front.
+    var offerWhatsApp = hasWhatsApp && style === 'bubble';
     var chooser = null;
 
     // Reads the host page's own styles (buttons, links, fonts) so the widget matches the site exactly.
@@ -138,7 +221,7 @@
         root.querySelector('.ayla-chat__label').textContent = L('messageLabel');
         input.placeholder = L('messagePlaceholder');
         submit.setAttribute('aria-label', L('send'));
-        toggle.setAttribute('aria-label', L('title'));
+        labelLauncher();
         panel.setAttribute('aria-label', L('title'));
         sizeButton.setAttribute('aria-label', state.large ? L('shrink') : L('expand'));
         sizeButton.setAttribute('title', state.large ? L('shrink') : L('expand'));
@@ -158,24 +241,44 @@
 
     function setOpen(open) {
         panel.hidden = !open;
-        toggle.setAttribute('aria-expanded', String(open));
+        if (style === 'bubble') { toggle.setAttribute('aria-expanded', String(open)); }
         root.classList.toggle('ayla-chat--open', open);
         if (open) {
             root.classList.remove('ayla-chat--unread');
+            root.classList.remove('ayla-chat--dial-open');
             // A visitor coming back sees the conversation they left, including what the team answered meanwhile.
             if (state.conversationId && !state.hasMessages) { poll(); }
             showChooser();
             // With the channel choice on screen, do not pop the keyboard up before the visitor chooses.
             if (!chooser) { input.focus(); }
-        } else {
-            toggle.focus();
+        } else if (focusTarget) {
+            focusTarget.focus();
         }
     }
 
-    toggle.addEventListener('click', function () { setOpen(panel.hidden); });
+    Array.prototype.forEach.call(openers, function (opener) {
+        opener.addEventListener('click', function () { setOpen(panel.hidden); });
+    });
+
+    // Speed dial: the round button opens the two choices; a second press (or Escape, or a click elsewhere) closes them.
+    var dial = root.querySelector('[data-dial]');
+    function setDial(open) {
+        root.classList.toggle('ayla-chat--dial-open', open);
+        if (dial) { dial.setAttribute('aria-expanded', String(open)); }
+    }
+    if (dial) {
+        dial.addEventListener('click', function () {
+            if (!panel.hidden) { setOpen(false); return; }
+            setDial(!root.classList.contains('ayla-chat--dial-open'));
+        });
+        document.addEventListener('click', function (event) { if (!root.contains(event.target)) { setDial(false); } });
+        root.addEventListener('click', function (event) { if (event.target.closest && event.target.closest('[data-wa]')) { setDial(false); } });
+    }
+
     closeButton.addEventListener('click', function () { setOpen(false); });
     document.addEventListener('keydown', function (event) {
         if (event.key === 'Escape' && !panel.hidden) { setOpen(false); }
+        if (event.key === 'Escape' && root.classList.contains('ayla-chat--dial-open')) { setDial(false); }
     });
     sizeButton.addEventListener('click', function () {
         state.large = root.classList.toggle('ayla-chat--large');
@@ -349,7 +452,7 @@
             var intakeForm = isLastOutgoing && item.meta && item.meta.intake_form ? item.meta.intake_form : null;
             bubble(item.direction, item.body, { interactive: isLastOutgoing, intakeForm: intakeForm });
         });
-        lastWhatsApp = whatsappUrl || lastWhatsApp;
+        lastWhatsApp = offerWhatsApp ? (whatsappUrl || lastWhatsApp) : null;
         if (lastWhatsApp) { var link = document.createElement('a'); link.className = 'ayla-chat__choice ayla-chat__choice--whatsapp'; link.href = lastWhatsApp; link.target = '_blank'; link.rel = 'noopener'; link.textContent = L('whatsapp'); messages.appendChild(link); }
         messages.scrollTop = messages.scrollHeight;
     }
@@ -378,7 +481,7 @@
 
     // Offered once per page load when the panel opens on an empty chat.
     function showChooser() {
-        if (chooser || !whatsappUrl || state.chatHere || messages.childElementCount) { return; }
+        if (chooser || !offerWhatsApp || state.chatHere || messages.childElementCount) { return; }
         chooser = document.createElement('div');
         chooser.className = 'ayla-chat__chooser';
 
