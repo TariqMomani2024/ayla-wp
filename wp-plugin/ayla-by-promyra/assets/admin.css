@@ -122,6 +122,22 @@
 .ayla-wrap .ayla-msg small{display:block;color:var(--ayla-soft);font-size:11px;margin-top:3px}
 .ayla-wrap .ayla-msg.in{background:#fff;border:1px solid var(--ayla-line)}
 .ayla-wrap .ayla-msg.out{background:color-mix(in srgb,var(--ayla-navy) 10%,#fff);margin-inline-start:auto}
+.ayla-wrap .ayla-msg.out.staff{background:var(--ayla-almond)}
+.ayla-wrap .ayla-msg .ayla-msg__who{margin:0 0 3px;font-weight:700;color:var(--ayla-navy)}
+.ayla-wrap .ayla-thread{max-height:420px;overflow:auto;padding:4px 2px;margin-bottom:16px}
+
+/* Cases */
+.ayla-wrap .ayla-tabs{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}
+.ayla-wrap .ayla-case{background:#fff;border:1px solid var(--ayla-mist-2);border-radius:12px;padding:14px 18px;margin:0 0 12px;border-inline-start:4px solid var(--ayla-flame)}
+.ayla-wrap .ayla-case p{margin:6px 0 0}
+.ayla-wrap .ayla-case__head{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.ayla-wrap .ayla-case__open{margin-inline-start:auto}
+.ayla-wrap .ayla-badge--quiet{background:var(--ayla-mist);color:var(--ayla-navy)}
+.ayla-wrap .ayla-row{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:flex-end;margin:8px 0}
+.ayla-wrap .ayla-row label{display:flex;flex-direction:column;gap:4px;font-weight:600;color:var(--ayla-navy)}
+.ayla-wrap .ayla-events{margin:0 0 14px;padding:0;list-style:none}
+.ayla-wrap .ayla-events li{padding:10px 0;border-bottom:1px solid var(--ayla-mist)}
+.ayla-wrap .ayla-events .button{margin:6px 6px 0 0}
 
 /* Opening hours, imports */
 .ayla-wrap .ayla-hours-row{display:flex;align-items:center;flex-wrap:wrap;gap:6px 14px;margin:4px 0}

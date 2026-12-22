@@ -24,6 +24,11 @@ class Ayla_Admin {
 			'#^conversations$#'                  => array( 'GET' ),
 			'#^conversations/\d+/messages$#'     => array( 'GET' ),
 			'#^conversations/\d+/resume$#'       => array( 'POST' ),
+			'#^cases$#'                          => array( 'GET' ),
+			'#^cases/agenda$#'                   => array( 'GET' ),
+			'#^cases/\d+$#'                      => array( 'GET' ),
+			'#^cases/\d+/(reply|meeting|note|close|resume|reopen|events)$#' => array( 'POST' ),
+			'#^case-events/\d+/status$#'         => array( 'POST' ),
 			'#^(doctors|services|faqs)$#'        => array( 'GET', 'POST' ),
 			'#^(doctors|services|faqs)/\d+$#'    => array( 'PUT', 'DELETE' ),
 			'#^packages$#'                       => array( 'GET', 'POST' ),
@@ -76,6 +81,7 @@ class Ayla_Admin {
 			self::SLUG                    => $dash( 'overview', Ayla_I18n::t( 'tab_overview' ) ),
 			self::SLUG . '-leads'         => $dash( 'leads', Ayla_I18n::t( 'tab_leads' ) ),
 			self::SLUG . '-conversations' => $dash( 'conversations', Ayla_I18n::t( 'tab_conversations' ) ),
+			self::SLUG . '-agenda'        => $dash( 'agenda', Ayla_I18n::t( 'tab_agenda' ) ),
 		);
 
 		// With the clinic's own booking add-on, appointments are managed there. Without any booking system the customer

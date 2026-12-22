@@ -98,7 +98,7 @@
 	/* Each dashboard page is its own WordPress page; PHP names the view to draw in data-page. */
 	function initApp() {
 		var view = el('ayla-view');
-		var renderers = { overview: overview, leads: leads, appointments: appointments, conversations: conversations, doctors: doctors, business: business, services: services, faqs: faqs };
+		var renderers = { overview: overview, leads: leads, appointments: appointments, conversations: conversations, agenda: agenda, doctors: doctors, business: business, services: services, faqs: faqs };
 		var draw = renderers[view.getAttribute('data-page')];
 		if (!draw) { return; }
 		view.innerHTML = '<p>' + esc(t('loading')) + '</p>';
@@ -266,17 +266,57 @@
 		});
 	}
 
-	/* ---------- Conversations (read-only, plus "resume") ---------- */
+	/* ---------- Conversations are cases ---------- */
 
-	function conversations(view, page) {
-		api('conversations', 'GET', null, { page: page || 1 }).then(function (res) {
+	/* ---------- Cases: conversations the team runs (reply, meeting, notes, close, hand back) ---------- */
+
+	var caseState = { tab: 'open', deepLink: true };
+
+	function caseBadge(c) {
+		var key = c.status === 'human' ? 'cs_st_human' : (c.status === 'closed' ? 'cs_st_closed' : 'cs_st_ai');
+		return '<span class="ayla-badge' + (c.status === 'human' ? '' : ' ayla-badge--quiet') + '">' + esc(t(key)) + '</span>';
+	}
+
+	function contactLine(c) {
+		var bits = [esc(t(c.channel === 'web' ? 'cs_ch_web' : 'cs_ch_whatsapp'))];
+		if (c.phone) { bits.push('<a href="tel:+' + esc(c.phone) + '" dir="ltr">+' + esc(c.phone) + '</a>'); }
+		if (c.email) { bits.push('<a href="mailto:' + esc(c.email) + '" dir="ltr">' + esc(c.email) + '</a>'); }
+		return bits.join(' &middot; ');
+	}
+
+	function eventLine(e) {
+		return esc(t('ev_' + e.type)) + ': ' + esc(e.title) + (e.date ? ' (' + esc(e.date) + ' ' + esc(e.time) + ')' : '');
+	}
+
+	function caseCard(c) {
+		return '<div class="ayla-case"><div class="ayla-case__head"><strong>' + esc(c.patient || '-') + '</strong> ' + caseBadge(c) +
+			(c.unread ? ' <span class="ayla-badge">' + esc(t('cs_unread')) + '</span>' : '') +
+			'<button class="button button-primary ayla-case__open" data-open="' + c.id + '">' + esc(t('open')) + '</button></div>' +
+			'<div class="ayla-sub">' + contactLine(c) + '</div>' +
+			(c.summary ? '<p><strong>' + esc(t('cs_summary')) + ':</strong> ' + esc(plain(c.summary)) + '</p>' : '') +
+			(c.last_message ? '<p class="ayla-sub">' + esc(plain(c.last_message)) + '</p>' : '') +
+			(c.next_event ? '<p><strong>' + esc(t('cs_next')) + ':</strong> ' + eventLine(c.next_event) + '</p>' : '') + '</div>';
+	}
+
+	function conversations(view, page, tab) {
+		var deep = caseState.deepLink ? parseInt(new URLSearchParams(window.location.search).get('case'), 10) : 0;
+		caseState.deepLink = false;
+		if (deep) { return thread(view, deep); }
+		if (tab) { caseState.tab = tab; }
+		tab = caseState.tab;
+
+		api('cases', 'GET', null, { tab: tab, page: page || 1 }).then(function (res) {
 			if (!res.ok) { return fail(view, res); }
-			var rows = res.data.items.map(function (c) {
-				var badge = c.needs_human ? ' <span class="ayla-badge">' + esc(t('needs_human')) + '</span>' : '';
-				return '<tr><td>' + esc(c.patient || '-') + badge + '</td><td dir="ltr">+' + esc(c.phone) + '</td><td>' + esc(plain(c.last_message)) + '</td><td><button class="button" data-open="' + c.id + '">' + esc(t('open')) + '</button></td></tr>';
-			});
-			view.innerHTML = table([t('patient'), t('phone'), t('last_message'), ''], rows) + pager(res.data, 'conversations');
+			var d = res.data;
+			var tabs = [['open', t('cs_open') + ' (' + d.counts.open + ')'], ['closed', t('cs_closed') + ' (' + d.counts.closed + ')'], ['all', t('cs_all')]].map(function (x) {
+				return '<button class="button' + (x[0] === tab ? ' button-primary' : '') + '" data-tab="' + x[0] + '">' + esc(x[1]) + '</button>';
+			}).join(' ');
+			view.innerHTML = '<p class="ayla-sub">' + esc(t('cs_help')) + '</p><p class="ayla-tabs">' + tabs + '</p>' +
+				(d.items.length ? d.items.map(caseCard).join('') : '<p class="ayla-empty">' + esc(t('cs_no_cases')) + '</p>') + pager(d, 'conversations');
 			bindPager(view, function (p) { conversations(view, p); });
+			Array.prototype.forEach.call(view.querySelectorAll('[data-tab]'), function (b) {
+				b.addEventListener('click', function () { conversations(view, 1, b.getAttribute('data-tab')); });
+			});
 			Array.prototype.forEach.call(view.querySelectorAll('[data-open]'), function (b) {
 				b.addEventListener('click', function () { thread(view, parseInt(b.getAttribute('data-open'), 10)); });
 			});
@@ -284,16 +324,151 @@
 	}
 
 	function thread(view, id) {
-		api('conversations/' + id + '/messages', 'GET').then(function (res) {
+		api('cases/' + id, 'GET').then(function (res) {
 			if (!res.ok) { return fail(view, res); }
-			var msgs = res.data.map(function (m) {
-				return '<div class="ayla-msg ' + (m.direction === 'in' ? 'in' : 'out') + '">' + rich(m.body) + '<small>' + esc((m.at || '').replace('T', ' ').slice(0, 16)) + '</small></div>';
-			}).join('');
-			view.innerHTML = '<p><button class="button" id="ayla-back">' + esc(t('back')) + '</button> <button class="button button-primary" id="ayla-resume">' + esc(t('resume_ayla')) + '</button></p><div class="ayla-thread">' + (msgs || '<p class="ayla-empty">' + esc(t('empty')) + '</p>') + '</div>';
-			el('ayla-back').addEventListener('click', function () { conversations(view); });
-			el('ayla-resume').addEventListener('click', function () {
-				api('conversations/' + id + '/resume', 'POST', {}).then(function (r) {
-					if (r.ok) { conversations(view); } else { notice(view, (r.error && r.error.message) || t('error_generic')); }
+			renderThread(view, res.data);
+		});
+	}
+
+	function remindOptions(values) {
+		return '<option value="">' + esc(t('cs_remind_none')) + '</option>' + values.map(function (v) { return '<option value="' + v + '">' + esc(t('cs_before_' + v)) + '</option>'; }).join('');
+	}
+
+	function renderThread(view, c, flash) {
+		var events = c.events || [];
+		var planned = events.filter(function (e) { return e.type === 'meeting' && e.status === 'planned'; })[0];
+		var who = function (m) { return m.direction === 'in' ? t('cs_who_customer') : (m.sender === 'staff' ? t('cs_who_team') : t('cs_who_ayla')); };
+		var msgs = (c.messages || []).map(function (m) {
+			return '<div class="ayla-msg ' + (m.direction === 'in' ? 'in' : 'out') + (m.sender === 'staff' ? ' staff' : '') + '"><small class="ayla-msg__who">' + esc(who(m)) + '</small>' + rich(m.body) +
+				'<small>' + esc((m.at || '').replace('T', ' ').slice(0, 16)) + '</small></div>';
+		}).join('');
+
+		var eventRows = events.map(function (e) {
+			var buttons = e.status === 'planned'
+				? '<button class="button" data-evs="' + e.id + '" data-to="done">' + esc(t('cs_mark_done')) + '</button> <button class="button" data-evs="' + e.id + '" data-to="cancelled">' + esc(t('cancel')) + '</button>'
+				: '';
+			return '<li><strong>' + eventLine(e) + '</strong> <span class="ayla-badge ayla-badge--quiet">' + esc(t('cs_ev_' + e.status)) + '</span>' + (e.body ? '<div class="ayla-sub">' + esc(plain(e.body)) + '</div>' : '') + (buttons ? '<div>' + buttons + '</div>' : '') + '</li>';
+		}).join('');
+
+		var closed = c.status === 'closed';
+		view.innerHTML =
+			'<p><button class="button" id="cs-back">' + esc(t('back')) + '</button></p>' +
+			'<div class="ayla-case"><div class="ayla-case__head"><strong>' + esc(c.patient || '-') + '</strong> ' + caseBadge(c) + '</div><div class="ayla-sub">' + contactLine(c) + '</div>' +
+			(c.summary ? '<p><strong>' + esc(t('cs_summary')) + ':</strong> ' + esc(plain(c.summary)) + '</p>' : '') + '</div>' +
+			'<div class="ayla-thread">' + (msgs || '<p class="ayla-empty">' + esc(t('empty')) + '</p>') + '</div>' +
+
+			'<div class="ayla-card"><h3>' + esc(t('cs_reply')) + '</h3><textarea id="cs-reply" rows="3" class="large-text" placeholder="' + esc(t('cs_reply_ph')) + '"></textarea>' +
+			'<p class="ayla-sub">' + esc(t('cs_reply_help')) + '</p><button class="button button-primary" id="cs-send">' + esc(t('cs_send')) + '</button></div>' +
+
+			'<div class="ayla-card"><h3>' + esc(t('cs_meeting')) + '</h3><p class="ayla-sub">' + esc(t('cs_meeting_help')) + '</p>' +
+			'<div class="ayla-row"><label>' + esc(t('date')) + ' <input type="date" id="cs-m-date" value="' + esc(planned ? planned.date : '') + '"></label> ' +
+			'<label>' + esc(t('time')) + ' <input type="time" id="cs-m-time" step="300" value="' + esc(planned ? planned.time : '') + '"></label></div>' +
+			'<p><button class="button" id="cs-m-suggest">' + esc(t('cs_suggest')) + '</button> <button class="button button-primary" id="cs-m-confirm">' + esc(planned ? t('cs_confirm_planned') : t('cs_confirm_meeting')) + '</button></p></div>' +
+
+			'<div class="ayla-card"><h3>' + esc(t('cs_events')) + '</h3>' + (eventRows ? '<ul class="ayla-events">' + eventRows + '</ul>' : '<p class="ayla-empty">' + esc(t('empty')) + '</p>') +
+			'<h4>' + esc(t('cs_add_event')) + '</h4>' +
+			'<div class="ayla-row"><label>' + esc(t('cs_type')) + ' <select id="cs-e-type">' + ['note', 'call', 'task', 'agreement'].map(function (k) { return '<option value="' + k + '">' + esc(t('ev_' + k)) + '</option>'; }).join('') + '</select></label> ' +
+			'<label>' + esc(t('cs_title')) + ' <input type="text" id="cs-e-title" class="regular-text" maxlength="200"></label></div>' +
+			'<p><textarea id="cs-e-body" rows="2" class="large-text" placeholder="' + esc(t('cs_details')) + '"></textarea></p>' +
+			'<div class="ayla-row"><label>' + esc(t('date')) + ' <input type="date" id="cs-e-date"></label> <label>' + esc(t('time')) + ' <input type="time" id="cs-e-time" step="300"></label> ' +
+			'<label>' + esc(t('cs_remind_team')) + ' <select id="cs-e-rs">' + remindOptions([15, 60, 180, 1440]) + '</select></label> ' +
+			'<label>' + esc(t('cs_remind_customer')) + ' <select id="cs-e-rc">' + remindOptions([60, 1440, 2880]) + '</select></label></div>' +
+			'<p class="ayla-sub">' + esc(t('cs_date_optional')) + '</p><button class="button" id="cs-e-add">' + esc(t('cs_add')) + '</button></div>' +
+
+			'<div class="ayla-card"><h3>' + esc(t('cs_note')) + '</h3><textarea id="cs-note" rows="2" class="large-text">' + esc(c.note || '') + '</textarea>' +
+			'<p><button class="button" id="cs-note-save">' + esc(t('cs_save_note')) + '</button></p>' +
+			(closed ? '<p><button class="button button-primary" id="cs-reopen">' + esc(t('cs_reopen')) + '</button></p>'
+				: '<p><button class="button button-primary" id="cs-close">' + esc(t('cs_close')) + '</button> ' + (c.status === 'human' ? '<button class="button" id="cs-resume">' + esc(t('cs_resume')) + '</button>' : '') + '</p>') + '</div>';
+
+		var box = view.querySelector('.ayla-thread');
+		if (box) { box.scrollTop = box.scrollHeight; }
+		if (flash) { notice(view, flash.text, flash.type); }
+
+		function val(id) { return el(id).value.trim(); }
+		function act(button, route, payload, done) {
+			button.disabled = true;
+			api(route, 'POST', payload).then(function (r) {
+				if (!r.ok) { button.disabled = false; return notice(view, (r.error && r.error.message) || t('error_generic')); }
+				var undelivered = r.data.delivered === false;
+				renderThread(view, r.data, { text: undelivered ? t('cs_not_delivered') : done, type: undelivered ? 'warning' : 'success' });
+			});
+		}
+		function on(id, fn) { var node = el(id); if (node) { node.addEventListener('click', fn); } }
+
+		on('cs-back', function () { conversations(view); });
+		on('cs-send', function () {
+			if (!val('cs-reply')) { return; }
+			act(this, 'cases/' + c.id + '/reply', { body: val('cs-reply') }, t('cs_sent'));
+		});
+		on('cs-m-suggest', function () {
+			if (!val('cs-m-date') || !val('cs-m-time')) { return notice(view, t('cs_pick_time')); }
+			act(this, 'cases/' + c.id + '/meeting', { date: val('cs-m-date'), time: val('cs-m-time') }, t('cs_meeting_suggested'));
+		});
+		on('cs-m-confirm', function () {
+			var payload = { confirm: true };
+			if (val('cs-m-date') && val('cs-m-time')) { payload.date = val('cs-m-date'); payload.time = val('cs-m-time'); }
+			else if (!planned) { return notice(view, t('cs_pick_time')); }
+			act(this, 'cases/' + c.id + '/meeting', payload, t('cs_meeting_confirmed'));
+		});
+		on('cs-e-add', function () {
+			var type = val('cs-e-type');
+			if (!val('cs-e-title')) { return; }
+			if (type !== 'note' && !val('cs-e-date')) { return notice(view, t('cs_pick_time')); }
+			var payload = { type: type, title: val('cs-e-title'), body: val('cs-e-body') || null };
+			if (type !== 'note') {
+				payload.date = val('cs-e-date');
+				payload.time = val('cs-e-time') || '09:00';
+				if (val('cs-e-rs')) { payload.remind_staff = parseInt(val('cs-e-rs'), 10); }
+				if (val('cs-e-rc')) { payload.remind_customer = parseInt(val('cs-e-rc'), 10); }
+			}
+			act(this, 'cases/' + c.id + '/events', payload, t('cs_event_saved'));
+		});
+		on('cs-note-save', function () { act(this, 'cases/' + c.id + '/note', { note: val('cs-note') }, t('cs_note_saved')); });
+		on('cs-close', function () {
+			if (window.confirm(t('cs_close_ask'))) { act(this, 'cases/' + c.id + '/close', { note: val('cs-note') }, t('cs_closed_ok')); }
+		});
+		on('cs-resume', function () {
+			if (window.confirm(t('cs_resume_ask'))) { act(this, 'cases/' + c.id + '/resume', { note: val('cs-note') }, t('cs_resumed')); }
+		});
+		on('cs-reopen', function () { act(this, 'cases/' + c.id + '/reopen', {}, t('cs_reopened')); });
+
+		Array.prototype.forEach.call(view.querySelectorAll('[data-evs]'), function (b) {
+			b.addEventListener('click', function () {
+				b.disabled = true;
+				api('case-events/' + b.getAttribute('data-evs') + '/status', 'POST', { status: b.getAttribute('data-to') }).then(function (r) {
+					if (r.ok) { thread(view, c.id); } else { b.disabled = false; notice(view, (r.error && r.error.message) || t('error_generic')); }
+				});
+			});
+		});
+	}
+
+	/* ---------- Agenda: what is coming up across all cases ---------- */
+
+	function agenda(view) {
+		api('cases/agenda', 'GET').then(function (res) {
+			if (!res.ok) { return fail(view, res); }
+			var rows = function (list) {
+				return list.map(function (e) {
+					var buttons = e.status === 'planned'
+						? '<button class="button" data-evs="' + e.id + '" data-to="done">' + esc(t('cs_mark_done')) + '</button> <button class="button" data-evs="' + e.id + '" data-to="cancelled">' + esc(t('cancel')) + '</button> '
+						: '';
+					return '<tr><td>' + esc(e.date) + '<br><strong>' + esc(e.time) + '</strong></td><td>' + esc(t('ev_' + e.type)) + '</td><td>' + esc(e.title) +
+						(e.body ? '<br><span class="ayla-sub">' + esc(plain(e.body)) + '</span>' : '') + '</td><td>' + esc(e.patient || '-') + '</td>' +
+						'<td><span class="ayla-badge ayla-badge--quiet">' + esc(t('cs_ev_' + e.status)) + '</span></td>' +
+						'<td>' + buttons + '<a class="button" href="admin.php?page=ayla-by-promyra-conversations&case=' + e.conversation_id + '">' + esc(t('cs_open_case')) + '</a></td></tr>';
+				});
+			};
+			var head = [t('date'), t('cs_type'), t('cs_title'), t('patient'), t('status'), ''];
+			var d = res.data;
+			view.innerHTML = '<p class="ayla-sub">' + esc(t('cs_agenda_help')) + '</p>' +
+				(d.overdue.length ? '<h3>' + esc(t('cs_overdue')) + '</h3>' + table(head, rows(d.overdue)) : '') +
+				'<h3>' + esc(t('cs_upcoming')) + '</h3>' + (d.upcoming.length ? table(head, rows(d.upcoming)) : '<p class="ayla-empty">' + esc(t('cs_agenda_empty')) + '</p>');
+			Array.prototype.forEach.call(view.querySelectorAll('[data-evs]'), function (b) {
+				b.addEventListener('click', function () {
+					b.disabled = true;
+					api('case-events/' + b.getAttribute('data-evs') + '/status', 'POST', { status: b.getAttribute('data-to') }).then(function (r) {
+						if (r.ok) { agenda(view); } else { b.disabled = false; notice(view, (r.error && r.error.message) || t('error_generic')); }
+					});
 				});
 			});
 		});
