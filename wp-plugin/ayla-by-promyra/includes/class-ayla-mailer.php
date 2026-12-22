@@ -83,12 +83,28 @@ class Ayla_Mailer {
 			}
 
 			self::$last_error = '';
+			$html             = isset( $email['html'] ) ? (string) $email['html'] : '';
+			$body             = (string) $email['body'];
+
+			if ( '' !== $html ) {
+				// HTML part for the design, plain text as the alternative body for clients that do not render HTML.
+				$alt = static function ( $phpmailer ) use ( $body ) {
+					$phpmailer->AltBody = $body;
+				};
+				add_action( 'phpmailer_init', $alt );
+			}
+
 			$ok = wp_mail(
 				$to,
 				wp_strip_all_tags( (string) $email['subject'] ),
-				(string) $email['body'],
-				array( 'Content-Type: text/plain; charset=UTF-8' )
+				'' !== $html ? $html : $body,
+				array( 'Content-Type: ' . ( '' !== $html ? 'text/html' : 'text/plain' ) . '; charset=UTF-8' )
 			);
+
+			if ( isset( $alt ) ) {
+				remove_action( 'phpmailer_init', $alt );
+				unset( $alt );
+			}
 
 			if ( $ok ) {
 				$sent[] = $id;
