@@ -75,6 +75,14 @@ class Ayla_Mailer {
 		$sent   = array();
 		$failed = array();
 
+		// WordPress would send as "WordPress"; the customer should see the business instead.
+		$account     = Ayla_Admin::account_saved();
+		$sender_name = is_array( $account ) && ! empty( $account['name'] ) ? (string) $account['name'] : wp_specialchars_decode( get_bloginfo( 'name' ), ENT_QUOTES );
+		$sender      = static function () use ( $sender_name ) {
+			return $sender_name;
+		};
+		add_filter( 'wp_mail_from_name', $sender, 99 );
+
 		foreach ( $res['data']['emails'] as $email ) {
 			$to = isset( $email['to'] ) && is_array( $email['to'] ) ? array_filter( array_map( 'sanitize_email', $email['to'] ), 'is_email' ) : array();
 			$id = isset( $email['id'] ) ? (int) $email['id'] : 0;
@@ -115,6 +123,8 @@ class Ayla_Mailer {
 				);
 			}
 		}
+
+		remove_filter( 'wp_mail_from_name', $sender, 99 );
 
 		if ( $sent || $failed ) {
 			Ayla_Client::site( 'POST', '/outbox/report', array(), array( 'sent' => $sent, 'failed' => $failed ), 10 );

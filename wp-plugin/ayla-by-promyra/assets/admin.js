@@ -252,9 +252,10 @@
 		});
 		Array.prototype.forEach.call(view.querySelectorAll('[data-mcancel]'), function (b) {
 			b.addEventListener('click', function () {
-				if (!window.confirm(t('cancel_meeting_ask'))) { return; }
-				api('appointments/' + b.getAttribute('data-mcancel') + '/cancel', 'POST', {}).then(function (r) {
-					if (r.ok) { reload(t('meeting_cancelled')); } else { failed(r); }
+				var id = b.getAttribute('data-mcancel'), m = byId(id) || {};
+				if (!window.confirm(m.email && m.status !== 'cancelled' ? t('cancel_meeting_email_ask').replace('%s', m.email) : t('cancel_meeting_ask'))) { return; }
+				api('appointments/' + id + '/cancel', 'POST', {}).then(function (r) {
+					if (r.ok) { reload(t('meeting_cancelled') + (r.data.emailed ? ' ' + t('email_sent_to').replace('%s', r.data.email) : '')); } else { failed(r); }
 				});
 			});
 		});

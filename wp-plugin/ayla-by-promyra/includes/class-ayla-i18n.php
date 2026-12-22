@@ -133,6 +133,7 @@ class Ayla_I18n {
 			'meeting_saved'       => array( 'en' => 'Saved.', 'ar' => 'تم الحفظ.' ),
 			'meeting_moved'       => array( 'en' => 'The meeting was moved. Press Confirm to tell the customer.', 'ar' => 'تم نقل الموعد. اضغط تأكيد ليصل العميل الوقت الجديد.' ),
 			'cancel_meeting_ask'  => array( 'en' => 'Cancel this meeting?', 'ar' => 'هل تريد إلغاء هذا الموعد؟' ),
+			'cancel_meeting_email_ask' => array( 'en' => 'Cancel this meeting? An email will tell %s that it was cancelled and that you will contact them to arrange another time.', 'ar' => 'هل تريد إلغاء هذا الموعد؟ سيصل بريد إلى %s يخبره بالإلغاء وأنكم ستتواصلون معه لتحديد موعد آخر.' ),
 			'meeting_cancelled'   => array( 'en' => 'The meeting was cancelled.', 'ar' => 'تم إلغاء الموعد.' ),
 			'details'             => array( 'en' => 'What the customer wrote', 'ar' => 'ما كتبه العميل' ),
 			'tab_conversations'   => array( 'en' => 'Conversations', 'ar' => 'المحادثات' ),
