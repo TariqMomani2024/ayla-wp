@@ -361,7 +361,7 @@
 			'<div class="ayla-card"><h3>' + esc(t('cs_reply')) + '</h3><textarea id="cs-reply" rows="3" class="large-text" placeholder="' + esc(t('cs_reply_ph')) + '"></textarea>' +
 			'<p class="ayla-sub">' + esc(t('cs_reply_help')) + '</p><button class="button button-primary" id="cs-send">' + esc(t('cs_send')) + '</button></div>' +
 
-			'<div class="ayla-card"><h3>' + esc(t('cs_meeting')) + '</h3><p class="ayla-sub">' + esc(t('cs_meeting_help')) + '</p>' +
+			(c.tools ? '<div class="ayla-card"><h3>' + esc(t('cs_meeting')) + '</h3><p class="ayla-sub">' + esc(t('cs_meeting_help')) + '</p>' +
 			'<div class="ayla-row"><label>' + esc(t('date')) + ' <input type="date" id="cs-m-date" value="' + esc(planned ? planned.date : '') + '"></label> ' +
 			'<label>' + esc(t('time')) + ' <input type="time" id="cs-m-time" step="300" value="' + esc(planned ? planned.time : '') + '"></label></div>' +
 			'<p><button class="button" id="cs-m-suggest">' + esc(t('cs_suggest')) + '</button> <button class="button button-primary" id="cs-m-confirm">' + esc(planned ? t('cs_confirm_planned') : t('cs_confirm_meeting')) + '</button></p></div>' +
@@ -379,13 +379,16 @@
 			'<div class="ayla-card"><h3>' + esc(t('cs_note')) + '</h3><textarea id="cs-note" rows="2" class="large-text">' + esc(c.note || '') + '</textarea>' +
 			'<p><button class="button" id="cs-note-save">' + esc(t('cs_save_note')) + '</button></p>' +
 			(closed ? '<p><button class="button button-primary" id="cs-reopen">' + esc(t('cs_reopen')) + '</button></p>'
-				: '<p><button class="button button-primary" id="cs-close">' + esc(t('cs_close')) + '</button> ' + (c.status === 'human' ? '<button class="button" id="cs-resume">' + esc(t('cs_resume')) + '</button>' : '') + '</p>') + '</div>';
+				: '<p><button class="button button-primary" id="cs-close">' + esc(t('cs_close')) + '</button> ' + (c.status === 'human' ? '<button class="button" id="cs-resume">' + esc(t('cs_resume')) + '</button>' : '') + '</p>') + '</div>'
+				/* Basic plan: the reply box above stays, the follow-up tools are part of Growth. */
+				: '<div class="ayla-card"><p class="ayla-sub">' + esc(t('cs_growth_note')) + '</p>' +
+					(c.status === 'human' ? '<p><button class="button button-primary" id="cs-resume">' + esc(t('cs_resume')) + '</button></p>' : '') + '</div>');
 
 		var box = view.querySelector('.ayla-thread');
 		if (box) { box.scrollTop = box.scrollHeight; }
 		if (flash) { notice(view, flash.text, flash.type); }
 
-		function val(id) { return el(id).value.trim(); }
+		function val(id) { var node = el(id); return node ? node.value.trim() : ''; }
 		function act(button, route, payload, done) {
 			button.disabled = true;
 			api(route, 'POST', payload).then(function (r) {

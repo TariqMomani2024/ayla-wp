@@ -81,8 +81,13 @@ class Ayla_Admin {
 			self::SLUG                    => $dash( 'overview', Ayla_I18n::t( 'tab_overview' ) ),
 			self::SLUG . '-leads'         => $dash( 'leads', Ayla_I18n::t( 'tab_leads' ) ),
 			self::SLUG . '-conversations' => $dash( 'conversations', Ayla_I18n::t( 'tab_conversations' ) ),
-			self::SLUG . '-agenda'        => $dash( 'agenda', Ayla_I18n::t( 'tab_agenda' ) ),
 		);
+
+		// The agenda belongs to the Growth plan. An account copy from before plans existed has no flag, and keeps the page.
+		$features = is_array( $account ) && isset( $account['features'] ) && is_array( $account['features'] ) ? $account['features'] : array();
+		if ( ! array_key_exists( 'case_tools', $features ) || $features['case_tools'] ) {
+			$pages[ self::SLUG . '-agenda' ] = $dash( 'agenda', Ayla_I18n::t( 'tab_agenda' ) );
+		}
 
 		// With the clinic's own booking add-on, appointments are managed there. Without any booking system the customer
 		// asks for a meeting and the team confirms it, so this page lists those requests.

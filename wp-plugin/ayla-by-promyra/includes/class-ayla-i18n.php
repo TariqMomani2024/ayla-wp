@@ -343,6 +343,7 @@ class Ayla_I18n {
 			'cs_upcoming'         => array( 'en' => 'Upcoming', 'ar' => 'القادمة' ),
 			'cs_agenda_empty'     => array( 'en' => 'Nothing is planned.', 'ar' => 'لا شيء مخطط.' ),
 			'cs_open_case'        => array( 'en' => 'Open the case', 'ar' => 'فتح الحالة' ),
+			'cs_growth_note'      => array( 'en' => 'Meetings, notes, tasks, reminders and closing a case from here are part of Ayla Growth. You can reply to the customer above and hand the conversation back to Ayla.', 'ar' => 'الاجتماعات والملاحظات والمهام والتذكيرات وإغلاق الحالة من هنا جزء من باقة Ayla Growth. يمكنك الرد على العميل أعلاه وإعادة المحادثة إلى Ayla.' ),
 		);
 	}
 }
