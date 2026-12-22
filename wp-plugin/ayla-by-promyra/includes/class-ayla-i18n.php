@@ -257,6 +257,7 @@ class Ayla_I18n {
 			'import_selected'     => array( 'en' => 'Import selected', 'ar' => 'استيراد المحدد' ),
 			'faqs_imported'       => array( 'en' => 'Questions imported', 'ar' => 'تم استيراد الأسئلة' ),
 			'subscription'        => array( 'en' => 'Subscription', 'ar' => 'الاشتراك' ),
+			'plan'                => array( 'en' => 'Plan', 'ar' => 'الباقة' ),
 			'expires_on'          => array( 'en' => 'Valid until', 'ar' => 'صالح حتى' ),
 			'days_left'           => array( 'en' => 'days left', 'ar' => 'يوم متبقٍ' ),
 			'days'                => array( 'en' => 'Days', 'ar' => 'الأيام' ),

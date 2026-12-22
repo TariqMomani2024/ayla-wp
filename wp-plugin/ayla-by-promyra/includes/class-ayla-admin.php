@@ -142,7 +142,7 @@ class Ayla_Admin {
 
 	public static function remember_account( array $account ) {
 		update_option( self::ACCOUNT_OPTION, $account, false );
-		set_transient( self::ACCOUNT_OPTION, $account, 5 * MINUTE_IN_SECONDS );
+		set_transient( self::ACCOUNT_OPTION, $account, MINUTE_IN_SECONDS );
 	}
 
 	public static function forget_account() {
@@ -199,6 +199,9 @@ class Ayla_Admin {
 		echo '<div class="ayla-shell__text"><div class="ayla-shell__title" role="heading" aria-level="1">' . esc_html( Ayla_I18n::t( 'brand' ) ) . '</div>';
 		if ( is_array( $account ) && ! empty( $account['name'] ) ) {
 			echo '<p class="ayla-shell__sub">' . esc_html( $account['name'] );
+			if ( ! empty( $account['plan'] ) ) {
+				echo ' <span class="ayla-shell__chip">' . esc_html( Ayla_I18n::t( 'plan' ) . ': ' . ( 'basic' === $account['plan'] ? 'Ayla Basic' : 'Ayla Growth' ) ) . '</span>';
+			}
 			if ( ! empty( $account['expires_at'] ) ) {
 				$left = isset( $account['days_left'] ) && null !== $account['days_left'] ? ' (' . (int) $account['days_left'] . ' ' . Ayla_I18n::t( 'days_left' ) . ')' : '';
 				echo ' <span class="ayla-shell__chip">' . esc_html( Ayla_I18n::t( 'subscription' ) . ': ' . Ayla_I18n::t( 'expires_on' ) . ' ' . $account['expires_at'] . $left ) . '</span>';
