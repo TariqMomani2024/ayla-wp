@@ -207,6 +207,8 @@ class Ayla_Client {
 			// Server messages for these codes are already branded and localised.
 			if ( in_array( $code, array( 'account_expired', 'account_inactive', 'doctors_limit_reached', 'field_locked', 'plugin_update_required', 'doctor_has_appointments', 'validation_failed', 'faq_limit_reached' ), true ) && ! empty( $json['error']['message'] ) ) {
 				$message = (string) $json['error']['message'];
+			} elseif ( 'plan_required' === $code ) {
+				$message = Ayla_I18n::t( 'plan_required' );
 			}
 		} elseif ( 422 === $status && is_array( $json ) && ! empty( $json['errors'] ) ) {
 			$code  = 'validation_failed';

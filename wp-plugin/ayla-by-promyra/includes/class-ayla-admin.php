@@ -547,6 +547,10 @@ class Ayla_Admin {
 		$res = Ayla_Client::request( $method, '/' . $route, $query, in_array( $method, array( 'POST', 'PUT' ), true ) ? ( null === $payload ? array() : $payload ) : null );
 
 		// Keeps the page strip and the menu in step with what the owner just saved.
+		if ( ! $res['ok'] && isset( $res['error']['code'] ) && 'plan_required' === $res['error']['code'] ) {
+			// The plan changed: the next page load reads the account again, so the Growth-only pages leave the menu.
+			delete_transient( self::ACCOUNT_OPTION );
+		}
 		if ( 'account' === $route && $res['ok'] ) {
 			if ( 'GET' === $method && is_array( $res['data'] ) ) {
 				self::remember_account( $res['data'] );
