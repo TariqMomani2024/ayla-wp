@@ -19,6 +19,7 @@ wp_clear_scheduled_hook( 'ayla_deliver_mail' );
 delete_transient( 'ayla_session_token' );
 delete_transient( 'ayla_web_chat_language' );
 delete_transient( 'ayla_web_chat_whatsapp' );
+delete_transient( 'ayla_web_chat_config' );
 delete_transient( 'ayla_bridge_book_hour' );
 
 global $wpdb;

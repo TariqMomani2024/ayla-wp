@@ -8,6 +8,9 @@ class Ayla_Web_Chat {
 
 	const HIDE_META = '_ayla_hide_chat';
 
+	/** What the service says about the chat (account usable, WhatsApp link), kept for a few minutes. */
+	const CONFIG_TRANSIENT = 'ayla_web_chat_config';
+
 	public static function register() {
 		add_action( 'wp_enqueue_scripts', array( __CLASS__, 'assets' ) );
 		add_action( 'wp_ajax_ayla_web_chat', array( __CLASS__, 'message' ) );
@@ -69,6 +72,11 @@ class Ayla_Web_Chat {
 			return;
 		}
 
+		// A stopped or expired account cannot answer: print nothing, so no button is left on the page that does not work.
+		$service = self::service_config();
+		if ( ! $service['available'] ) {
+			return;
+		}
 		$style_version  = filemtime( AYLA_PLUGIN_DIR . 'assets/web-chat.css' );
 		$script_version = filemtime( AYLA_PLUGIN_DIR . 'assets/web-chat.js' );
 
@@ -93,26 +101,35 @@ class Ayla_Web_Chat {
 			'i18n'        => $copy,
 			'logoUrl'     => add_query_arg( 'v', (string) filemtime( AYLA_PLUGIN_DIR . 'assets/ayla-logo.png' ), AYLA_PLUGIN_URL . 'assets/ayla-logo.png' ),
 			'widget'      => $widget,
-			'whatsappUrl' => 'chat' === $widget['mode'] ? '' : self::whatsapp_url(),
+			'whatsappUrl' => 'chat' === $widget['mode'] ? '' : $service['whatsapp_url'],
 		) );
 	}
 
-	/** The account's WhatsApp link, cached briefly; empty unless the owner has switched WhatsApp on in the Ayla service. */
-	private static function whatsapp_url() {
-		$cached = get_transient( 'ayla_web_chat_whatsapp' );
-		if ( is_string( $cached ) ) {
+	/**
+	 * What the Ayla service says about this site's chat: whether the account can answer (an account that is stopped, expired
+	 * or needs a newer plugin cannot), and its WhatsApp link, which is empty unless the owner switched WhatsApp on.
+	 * Only a clear refusal from the service hides the chat; an unreachable service leaves it as it was.
+	 *
+	 * @return array{available:bool,whatsapp_url:string}
+	 */
+	private static function service_config() {
+		$cached = get_transient( self::CONFIG_TRANSIENT );
+		if ( is_array( $cached ) && isset( $cached['available'], $cached['whatsapp_url'] ) ) {
 			return $cached;
 		}
 
-		$res = Ayla_Client::relay( 'GET', '/web-chat/config', array(), null, array() );
-		$url = $res['ok'] && ! empty( $res['data']['whatsapp_url'] ) ? esc_url_raw( (string) $res['data']['whatsapp_url'] ) : '';
+		$res  = Ayla_Client::relay( 'GET', '/web-chat/config', array(), null, array(), 6 );
+		$code = isset( $res['error']['code'] ) ? (string) $res['error']['code'] : '';
+		$stop = ! $res['ok'] && in_array( $code, array( 'account_inactive', 'account_expired', 'plugin_update_required' ), true );
+		$url  = $res['ok'] && ! empty( $res['data']['whatsapp_url'] ) ? esc_url_raw( (string) $res['data']['whatsapp_url'] ) : '';
 		if ( 0 !== strpos( $url, 'https://wa.me/' ) ) {
 			$url = '';
 		}
 
-		set_transient( 'ayla_web_chat_whatsapp', $url, $res['ok'] ? 10 * MINUTE_IN_SECONDS : 5 * MINUTE_IN_SECONDS );
+		$config = array( 'available' => ! $stop, 'whatsapp_url' => $url );
+		set_transient( self::CONFIG_TRANSIENT, $config, $res['ok'] ? 10 * MINUTE_IN_SECONDS : 5 * MINUTE_IN_SECONDS );
 
-		return $url;
+		return $config;
 	}
 
 	/**
