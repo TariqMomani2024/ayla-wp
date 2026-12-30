@@ -27,6 +27,7 @@ class Ayla_Admin {
 			'#^cases$#'                          => array( 'GET' ),
 			'#^cases/agenda$#'                   => array( 'GET' ),
 			'#^cases/\d+$#'                      => array( 'GET' ),
+			'#^cases/\d+/read$#'                 => array( 'POST' ),
 			'#^cases/\d+/(reply|meeting|note|close|resume|reopen|events)$#' => array( 'POST' ),
 			'#^case-events/\d+/status$#'         => array( 'POST' ),
 			'#^(doctors|services|faqs)$#'        => array( 'GET', 'POST' ),
@@ -560,6 +561,11 @@ class Ayla_Admin {
 			} elseif ( 'PUT' === $method ) {
 				delete_transient( self::ACCOUNT_OPTION );
 			}
+		}
+
+		// A conversation was opened: the menu counter follows the number the service reports, not the five minute old one.
+		if ( $res['ok'] && 'POST' === $method && preg_match( '#^cases/\d+/read$#', $route ) && is_array( $res['data'] ) && isset( $res['data']['unread'] ) ) {
+			Ayla_Unread::remember( (int) $res['data']['unread'] );
 		}
 
 		wp_send_json(

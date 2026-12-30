@@ -133,6 +133,11 @@
 .ayla-wrap .ayla-case__head{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
 .ayla-wrap .ayla-case__open{margin-inline-start:auto}
 .ayla-wrap .ayla-badge--quiet{background:var(--ayla-mist);color:var(--ayla-navy)}
+.ayla-wrap .ayla-badge--new{background:#d63638;color:#fff}
+.ayla-wrap .ayla-case--unread{background:#fffaf7;box-shadow:0 0 0 1px #f3d7c9}
+.ayla-wrap .ayla-case--unread .ayla-case__head strong{font-weight:800}
+.ayla-wrap .ayla-card h4{margin:16px 0 8px}
+.ayla-wrap .ayla-bars--days{gap:2px;height:110px;margin-bottom:6px}
 .ayla-wrap .ayla-row{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:flex-end;margin:8px 0}
 .ayla-wrap .ayla-row label{display:flex;flex-direction:column;gap:4px;font-weight:600;color:var(--ayla-navy)}
 .ayla-wrap .ayla-events{margin:0 0 14px;padding:0;list-style:none}

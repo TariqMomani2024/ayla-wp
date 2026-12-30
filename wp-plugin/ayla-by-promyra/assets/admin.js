@@ -128,6 +128,24 @@
 				return '<tr><td>' + esc(d.doctor) + '</td><td>' + esc(d.total) + '</td></tr>';
 			}).join('');
 
+			// Approved answers sent exactly as written: shown only for a business that has some.
+			var fixed = s.fixed_answers || null;
+			var fixedCard = '';
+			if (fixed && fixed.configured > 0) {
+				var days = fixed.by_day || [];
+				var fmax = Math.max.apply(null, days.map(function (d) { return d.count; }).concat([1]));
+				var fbars = days.map(function (d) {
+					return '<div class="ayla-bar" title="' + esc(d.date) + ' - ' + d.count + '"><i style="height:' + Math.round((d.count / fmax) * 100) + '%"></i></div>';
+				}).join('');
+				var top = (fixed.top || []).map(function (r) {
+					return '<tr><td>' + esc(r.title) + '</td><td>' + esc(r.count) + '</td></tr>';
+				}).join('');
+				fixedCard = '<div class="ayla-card"><h3>' + esc(t('fa_title')) + '</h3><p class="ayla-sub">' + esc(t('fa_help')) + '</p>' +
+					'<div class="ayla-kpis">' + kpi(t('fa_total'), fixed.total) + kpi(t('fa_share'), fixed.share + '%') + '</div>' +
+					'<h4>' + esc(t('fa_per_day')) + '</h4><div class="ayla-bars ayla-bars--days">' + fbars + '</div>' +
+					'<h4>' + esc(t('fa_top')) + '</h4>' + (top ? '<table class="widefat striped"><tbody>' + top + '</tbody></table>' : '<p class="ayla-empty">' + esc(t('empty')) + '</p>') + '</div>';
+			}
+
 			view.innerHTML =
 				'<p class="ayla-sub">' + esc(t('period_30')) + '</p>' +
 				'<div class="ayla-kpis">' +
@@ -145,7 +163,7 @@
 				'</div>' +
 				'<div class="ayla-cols"><div class="ayla-card"><h3>' + esc(t('by_doctor')) + '</h3>' +
 				(byDoctor ? '<table class="widefat striped"><tbody>' + byDoctor + '</tbody></table>' : '<p class="ayla-empty">' + esc(t('empty')) + '</p>') +
-				'</div><div class="ayla-card"><h3>' + esc(t('busiest_hours')) + '</h3><div class="ayla-bars">' + bars + '</div></div></div>';
+				'</div><div class="ayla-card"><h3>' + esc(t('busiest_hours')) + '</h3><div class="ayla-bars">' + bars + '</div></div></div>' + fixedCard;
 		});
 	}
 
@@ -290,7 +308,8 @@
 	}
 
 	function caseCard(c) {
-		return '<div class="ayla-case"><div class="ayla-case__head"><strong>' + esc(c.patient || '-') + '</strong> ' + caseBadge(c) +
+		return '<div class="ayla-case' + (c.is_unread ? ' ayla-case--unread' : '') + '"><div class="ayla-case__head"><strong>' + esc(c.patient || '-') + '</strong> ' + caseBadge(c) +
+			(c.is_unread ? ' <span class="ayla-badge ayla-badge--new">' + esc(t('cs_new_msgs')) + '</span>' : '') +
 			(c.unread ? ' <span class="ayla-badge">' + esc(t('cs_unread')) + '</span>' : '') +
 			'<button class="button button-primary ayla-case__open" data-open="' + c.id + '">' + esc(t('open')) + '</button></div>' +
 			'<div class="ayla-sub">' + contactLine(c) + '</div>' +
@@ -309,7 +328,8 @@
 		api('cases', 'GET', null, { tab: tab, page: page || 1 }).then(function (res) {
 			if (!res.ok) { return fail(view, res); }
 			var d = res.data;
-			var tabs = [['open', t('cs_open') + ' (' + d.counts.open + ')'], ['closed', t('cs_closed') + ' (' + d.counts.closed + ')'], ['all', t('cs_all')]].map(function (x) {
+			setUnreadBadge(d.counts.unread || 0);
+			var tabs = [['open', t('cs_open') + ' (' + d.counts.open + ')'], ['unread', t('cs_unread_tab') + ' (' + (d.counts.unread || 0) + ')'], ['closed', t('cs_closed') + ' (' + d.counts.closed + ')'], ['all', t('cs_all')]].map(function (x) {
 				return '<button class="button' + (x[0] === tab ? ' button-primary' : '') + '" data-tab="' + x[0] + '">' + esc(x[1]) + '</button>';
 			}).join(' ');
 			view.innerHTML = '<p class="ayla-sub">' + esc(t('cs_help')) + '</p><p class="ayla-tabs">' + tabs + '</p>' +
@@ -328,7 +348,28 @@
 		api('cases/' + id, 'GET').then(function (res) {
 			if (!res.ok) { return fail(view, res); }
 			renderThread(view, res.data);
+			// Opening it reads it, for everybody who manages the site; the menu counter follows.
+			if (res.data.is_unread) {
+				api('cases/' + id + '/read', 'POST', {}).then(function (r) { if (r.ok && r.data) { setUnreadBadge(r.data.unread); } });
+			}
 		});
+	}
+
+	/* The red counter next to "Conversations" in the WordPress menu: kept in step without reloading the page. */
+	function setUnreadBadge(n) {
+		var link = document.querySelector('#adminmenu .wp-submenu a[href*="page=ayla-by-promyra-conversations"]');
+		if (!link) { return; }
+		var badge = link.querySelector('.ayla-unread-count');
+		n = parseInt(n, 10) || 0;
+		if (n < 1) { if (badge) { badge.parentNode.removeChild(badge); } return; }
+		if (!badge) {
+			badge = document.createElement('span');
+			badge.className = 'awaiting-mod ayla-unread-count';
+			badge.innerHTML = '<span class="ayla-unread-n"></span>';
+			link.appendChild(document.createTextNode(' '));
+			link.appendChild(badge);
+		}
+		badge.querySelector('.ayla-unread-n').textContent = String(n);
 	}
 
 	function remindOptions(values) {
