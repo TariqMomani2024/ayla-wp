@@ -14,6 +14,16 @@ class Ayla_Unread {
 
 	public static function register() {
 		add_action( 'admin_menu', array( __CLASS__, 'badge' ), 999 );
+		add_action( 'admin_head', array( __CLASS__, 'style' ) );
+	}
+
+	/** Own colours for the counters, so an admin colour scheme or theme cannot leave the number bare. */
+	public static function style() {
+		if ( ! current_user_can( 'manage_options' ) ) {
+			return;
+		}
+
+		echo '<style id="ayla-unread-style">#adminmenu .awaiting-mod.ayla-unread-count,#adminmenu .awaiting-mod.ayla-unread-top{display:inline-block!important;box-sizing:border-box;min-width:18px;height:18px;margin:1px 0 0 6px;padding:0 6px;border-radius:9px;background:#d63638!important;color:#fff!important;font-size:11px;font-weight:600;line-height:18px;text-align:center;vertical-align:top}#adminmenu .awaiting-mod.ayla-unread-count .ayla-unread-n{color:#fff!important;background:none!important}</style>';
 	}
 
 	public static function count() {

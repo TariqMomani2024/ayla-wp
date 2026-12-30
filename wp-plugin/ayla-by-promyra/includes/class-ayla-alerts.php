@@ -50,14 +50,16 @@ class Ayla_Alerts {
 	public static function badge() {
 		global $menu;
 
-		$data = self::data();
-		if ( $data['unseen'] < 1 || ! is_array( $menu ) ) {
+		$data  = self::data();
+		// The same counter the "Conversations" item shows, so the admin sees something new even with the Ayla menu closed.
+		$count = max( (int) $data['unseen'], Ayla_Unread::count() );
+		if ( $count < 1 || ! is_array( $menu ) ) {
 			return;
 		}
 
 		foreach ( $menu as $key => $item ) {
 			if ( isset( $item[2] ) && Ayla_Admin::SLUG === $item[2] ) {
-				$menu[ $key ][0] .= ' <span class="awaiting-mod">' . (int) $data['unseen'] . '</span>'; // phpcs:ignore WordPress.WP.GlobalVariablesOverride
+				$menu[ $key ][0] .= ' <span class="awaiting-mod ayla-unread-top">' . $count . '</span>'; // phpcs:ignore WordPress.WP.GlobalVariablesOverride
 			}
 		}
 	}

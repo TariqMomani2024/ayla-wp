@@ -357,10 +357,14 @@
 
 	/* The red counter next to "Conversations" in the WordPress menu: kept in step without reloading the page. */
 	function setUnreadBadge(n) {
+		n = parseInt(n, 10) || 0;
+		var top = document.querySelector('#adminmenu .ayla-unread-top');
+		if (top) {
+			if (n < 1) { top.parentNode.removeChild(top); } else { top.textContent = String(n); }
+		}
 		var link = document.querySelector('#adminmenu .wp-submenu a[href*="page=ayla-by-promyra-conversations"]');
 		if (!link) { return; }
 		var badge = link.querySelector('.ayla-unread-count');
-		n = parseInt(n, 10) || 0;
 		if (n < 1) { if (badge) { badge.parentNode.removeChild(badge); } return; }
 		if (!badge) {
 			badge = document.createElement('span');
