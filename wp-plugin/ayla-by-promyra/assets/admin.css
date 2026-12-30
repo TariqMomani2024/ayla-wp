@@ -76,7 +76,7 @@
 .ayla-wrap .ayla-kpi:nth-child(3n){border-top-color:var(--ayla-violet)}
 .ayla-wrap .ayla-kpi span{display:block;color:var(--ayla-soft);font-size:12.5px;font-weight:600}
 .ayla-wrap .ayla-kpi b{display:block;font-size:28px;line-height:1.2;margin-top:6px;color:var(--ayla-navy)}
-.ayla-wrap .ayla-cols{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.ayla-wrap .ayla-cols{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin:0 0 16px}
 .ayla-wrap .ayla-cols .ayla-card{margin:0}
 .ayla-wrap .ayla-bars{display:flex;align-items:flex-end;gap:3px;height:140px}
 .ayla-wrap .ayla-bar{flex:1;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;height:100%}
