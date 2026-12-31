@@ -29,6 +29,7 @@ class Ayla_Admin {
 			'#^cases/read-many$#'                => array( 'POST' ),
 			'#^cases/\d+$#'                      => array( 'GET' ),
 			'#^cases/\d+/read$#'                 => array( 'POST' ),
+			'#^cases/\d+/messages/\d+/transcribe$#' => array( 'POST' ),
 			'#^cases/\d+/(reply|meeting|note|close|resume|reopen|events)$#' => array( 'POST' ),
 			'#^case-events/\d+/status$#'         => array( 'POST' ),
 			'#^(doctors|services|faqs)$#'        => array( 'GET', 'POST' ),
@@ -549,7 +550,9 @@ class Ayla_Admin {
 			$payload = is_array( $decoded ) ? $decoded : null;
 		}
 
-		$res = Ayla_Client::request( $method, '/' . $route, $query, in_array( $method, array( 'POST', 'PUT' ), true ) ? ( null === $payload ? array() : $payload ) : null );
+		// Turning a recording into text can take longer than an ordinary request.
+		$timeout = preg_match( '#^cases/\d+/messages/\d+/transcribe$#', $route ) ? 120 : 20;
+		$res     = Ayla_Client::request( $method, '/' . $route, $query, in_array( $method, array( 'POST', 'PUT' ), true ) ? ( null === $payload ? array() : $payload ) : null, $timeout );
 
 		// Keeps the page strip and the menu in step with what the owner just saved.
 		if ( ! $res['ok'] && isset( $res['error']['code'] ) && 'plan_required' === $res['error']['code'] ) {

@@ -17,12 +17,12 @@ class Ayla_Client {
 	 * @param array|null  $payload  JSON body
 	 * @return array{ok:bool,status:int,data:mixed,error:?array}
 	 */
-	public static function request( $method, $path, array $query = array(), $payload = null ) {
-		$res = self::send( $method, $path, $query, null === $payload ? null : wp_json_encode( $payload ), array(), true );
+	public static function request( $method, $path, array $query = array(), $payload = null, $timeout = 20 ) {
+		$res = self::send( $method, $path, $query, null === $payload ? null : wp_json_encode( $payload ), array(), true, $timeout );
 
 		if ( 401 === $res['status'] && isset( $res['error']['code'] ) && 'session_required' === $res['error']['code'] ) {
 			delete_transient( self::TOKEN_TRANSIENT );
-			$res = self::send( $method, $path, $query, null === $payload ? null : wp_json_encode( $payload ), array(), true );
+			$res = self::send( $method, $path, $query, null === $payload ? null : wp_json_encode( $payload ), array(), true, $timeout );
 		}
 
 		return $res;

@@ -432,13 +432,24 @@
 		var who = function (m) { return m.direction === 'in' ? t('cs_who_customer') : (m.sender === 'staff' ? t('cs_who_team') : t('cs_who_ayla')); };
 		var msgs = (c.messages || []).map(function (m) {
 			var voice = '';
-			if (m.audio_url && /^https:\/\//.test(m.audio_url)) {
-				voice = '<div class="ayla-voice"><small>' + esc(t('cs_voice')) + '</small><audio controls preload="none" src="' + esc(m.audio_url) + '"></audio>' +
-					(m.transcribed ? '<small>' + esc(t('cs_voice_text')) + '</small>' : '<small>' + esc(t('cs_voice_no_text')) + '</small>') + '</div>';
-			} else if (m.type === 'audio') {
-				voice = '<div class="ayla-voice"><small>' + esc(t('cs_voice')) + ' - ' + esc(t('cs_voice_gone')) + '</small></div>';
+			var text = rich(m.body);
+			if (m.type === 'audio') {
+				var state = m.voice_state || (m.transcribed ? 'text' : 'lost');
+				voice = '<div class="ayla-voice"><small>' + esc(t('cs_voice')) + '</small>';
+				if (m.audio_url && /^https:\/\//.test(m.audio_url)) {
+					voice += '<audio controls preload="none" src="' + esc(m.audio_url) + '"></audio>';
+				}
+				if (state === 'text') {
+					voice += '<small>' + esc(t('cs_voice_text')) + '</small>';
+				} else if (state === 'convert' || state === 'fetch') {
+					voice += '<small>' + esc(t(state === 'convert' ? 'cs_voice_unconverted' : 'cs_voice_unfetched')) + '</small>' +
+						'<button class="button" data-voice="' + m.id + '">' + esc(t(state === 'convert' ? 'cs_voice_convert' : 'cs_voice_fetch')) + '</button> <span class="ayla-sub" data-voice-note="' + m.id + '"></span>';
+				} else {
+					voice += '<small>' + esc(t('cs_voice_gone')) + '</small>';
+				}
+				voice += '</div>';
+				text = state === 'text' ? rich(m.body) : '';
 			}
-			var text = m.type === 'audio' && !m.transcribed ? '' : rich(m.body);
 			return '<div class="ayla-msg ' + (m.direction === 'in' ? 'in' : 'out') + (m.sender === 'staff' ? ' staff' : '') + '"><small class="ayla-msg__who">' + esc(who(m)) + '</small>' + voice + text +
 				'<small>' + esc((m.at || '').replace('T', ' ').slice(0, 16)) + '</small></div>';
 		}).join('');
@@ -499,6 +510,19 @@
 		function on(id, fn) { var node = el(id); if (node) { node.addEventListener('click', fn); } }
 
 		on('cs-back', function () { conversations(view); });
+		Array.prototype.forEach.call(view.querySelectorAll('[data-voice]'), function (b) {
+			b.addEventListener('click', function () {
+				var id = b.getAttribute('data-voice');
+				var note = view.querySelector('[data-voice-note="' + id + '"]');
+				b.disabled = true;
+				if (note) { note.textContent = t('cs_voice_working'); }
+				api('cases/' + c.id + '/messages/' + id + '/transcribe', 'POST', {}).then(function (r) {
+					if (r.ok) { return thread(view, c.id); }
+					b.disabled = false;
+					if (note) { note.textContent = (r.error && r.error.message) || t('cs_voice_failed'); }
+				});
+			});
+		});
 		on('cs-send', function () {
 			if (!val('cs-reply')) { return; }
 			act(this, 'cases/' + c.id + '/reply', { body: val('cs-reply') }, t('cs_sent'));
