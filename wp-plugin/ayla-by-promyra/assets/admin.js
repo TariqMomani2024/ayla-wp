@@ -308,7 +308,9 @@
 	}
 
 	function caseCard(c) {
-		return '<div class="ayla-case' + (c.is_unread ? ' ayla-case--unread' : '') + '"><div class="ayla-case__head"><strong>' + esc(c.patient || '-') + '</strong> ' + caseBadge(c) +
+		// An unread conversation can be ticked, to be marked as read together with others.
+		var pick = c.is_unread ? '<input type="checkbox" class="ayla-case__pick" data-pick="' + c.id + '" aria-label="' + esc(t('cs_select_one')) + '"> ' : '';
+		return '<div class="ayla-case' + (c.is_unread ? ' ayla-case--unread' : '') + '"><div class="ayla-case__head">' + pick + '<strong>' + esc(c.patient || '-') + '</strong> ' + caseBadge(c) +
 			(c.is_unread ? ' <span class="ayla-badge ayla-badge--new">' + esc(t('cs_new_msgs')) + '</span>' : '') +
 			(c.unread ? ' <span class="ayla-badge">' + esc(t('cs_unread')) + '</span>' : '') +
 			'<button class="button button-primary ayla-case__open" data-open="' + c.id + '">' + esc(t('open')) + '</button></div>' +
@@ -316,6 +318,42 @@
 			(c.summary ? '<p><strong>' + esc(t('cs_summary')) + ':</strong> ' + esc(plain(c.summary)) + '</p>' : '') +
 			(c.last_message ? '<p class="ayla-sub">' + esc(plain(c.last_message)) + '</p>' : '') +
 			(c.next_event ? '<p><strong>' + esc(t('cs_next')) + ':</strong> ' + eventLine(c.next_event) + '</p>' : '') + '</div>';
+	}
+
+	/* Like an email list: tick some unread conversations (or all on the page) and mark them read; or mark every unread one. */
+	function bindBulkRead(view, d, reload) {
+		var all = view.querySelector('#cs-selall');
+		if (!all) { return; }
+		var picks = Array.prototype.slice.call(view.querySelectorAll('[data-pick]'));
+		var go = view.querySelector('#cs-markread');
+		var label = view.querySelector('#cs-picked');
+
+		function chosen() { return picks.filter(function (p) { return p.checked; }); }
+		function refresh() {
+			var n = chosen().length;
+			go.disabled = n < 1;
+			all.checked = n > 0 && n === picks.length;
+			all.indeterminate = n > 0 && n < picks.length;
+			label.textContent = n > 0 ? n + ' ' + t('cs_selected') : '';
+		}
+		function done(res) {
+			if (res.ok && res.data) { setUnreadBadge(res.data.unread); }
+			reload();
+		}
+
+		all.addEventListener('change', function () { picks.forEach(function (p) { p.checked = all.checked; }); refresh(); });
+		picks.forEach(function (p) { p.addEventListener('change', refresh); });
+		go.addEventListener('click', function () {
+			var ids = chosen().map(function (p) { return parseInt(p.getAttribute('data-pick'), 10); });
+			if (!ids.length) { return; }
+			go.disabled = true;
+			api('cases/read-many', 'POST', { ids: ids }).then(done);
+		});
+		view.querySelector('#cs-markall').addEventListener('click', function () {
+			if (!window.confirm(t('cs_confirm_all'))) { return; }
+			api('cases/read-many', 'POST', { all: true }).then(done);
+		});
+		refresh();
 	}
 
 	function conversations(view, page, tab) {
@@ -332,9 +370,17 @@
 			var tabs = [['open', t('cs_open') + ' (' + d.counts.open + ')'], ['unread', t('cs_unread_tab') + ' (' + (d.counts.unread || 0) + ')'], ['closed', t('cs_closed') + ' (' + d.counts.closed + ')'], ['all', t('cs_all')]].map(function (x) {
 				return '<button class="button' + (x[0] === tab ? ' button-primary' : '') + '" data-tab="' + x[0] + '">' + esc(x[1]) + '</button>';
 			}).join(' ');
-			view.innerHTML = '<p class="ayla-sub">' + esc(t('cs_help')) + '</p><p class="ayla-tabs">' + tabs + '</p>' +
+			var hasUnread = d.items.some(function (c) { return c.is_unread; });
+			var bar = hasUnread
+				? '<p class="ayla-bulk"><label><input type="checkbox" id="cs-selall"> ' + esc(t('cs_select_all')) + '</label> ' +
+					'<button class="button" id="cs-markread" disabled>' + esc(t('cs_mark_read')) + '</button> ' +
+					'<button class="button" id="cs-markall">' + esc(t('cs_mark_all_read')) + ' (' + (d.counts.unread || 0) + ')</button> ' +
+					'<span class="ayla-sub" id="cs-picked"></span></p>'
+				: '';
+			view.innerHTML = '<p class="ayla-sub">' + esc(t('cs_help')) + '</p><p class="ayla-tabs">' + tabs + '</p>' + bar +
 				(d.items.length ? d.items.map(caseCard).join('') : '<p class="ayla-empty">' + esc(t('cs_no_cases')) + '</p>') + pager(d, 'conversations');
 			bindPager(view, function (p) { conversations(view, p); });
+			bindBulkRead(view, d, function () { conversations(view, d.page); });
 			Array.prototype.forEach.call(view.querySelectorAll('[data-tab]'), function (b) {
 				b.addEventListener('click', function () { conversations(view, 1, b.getAttribute('data-tab')); });
 			});
@@ -385,7 +431,15 @@
 		var planned = events.filter(function (e) { return e.type === 'meeting' && e.status === 'planned'; })[0];
 		var who = function (m) { return m.direction === 'in' ? t('cs_who_customer') : (m.sender === 'staff' ? t('cs_who_team') : t('cs_who_ayla')); };
 		var msgs = (c.messages || []).map(function (m) {
-			return '<div class="ayla-msg ' + (m.direction === 'in' ? 'in' : 'out') + (m.sender === 'staff' ? ' staff' : '') + '"><small class="ayla-msg__who">' + esc(who(m)) + '</small>' + rich(m.body) +
+			var voice = '';
+			if (m.audio_url && /^https:\/\//.test(m.audio_url)) {
+				voice = '<div class="ayla-voice"><small>' + esc(t('cs_voice')) + '</small><audio controls preload="none" src="' + esc(m.audio_url) + '"></audio>' +
+					(m.transcribed ? '<small>' + esc(t('cs_voice_text')) + '</small>' : '<small>' + esc(t('cs_voice_no_text')) + '</small>') + '</div>';
+			} else if (m.type === 'audio') {
+				voice = '<div class="ayla-voice"><small>' + esc(t('cs_voice')) + ' - ' + esc(t('cs_voice_gone')) + '</small></div>';
+			}
+			var text = m.type === 'audio' && !m.transcribed ? '' : rich(m.body);
+			return '<div class="ayla-msg ' + (m.direction === 'in' ? 'in' : 'out') + (m.sender === 'staff' ? ' staff' : '') + '"><small class="ayla-msg__who">' + esc(who(m)) + '</small>' + voice + text +
 				'<small>' + esc((m.at || '').replace('T', ' ').slice(0, 16)) + '</small></div>';
 		}).join('');
 

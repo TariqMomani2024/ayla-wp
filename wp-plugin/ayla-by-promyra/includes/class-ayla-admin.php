@@ -26,6 +26,7 @@ class Ayla_Admin {
 			'#^conversations/\d+/resume$#'       => array( 'POST' ),
 			'#^cases$#'                          => array( 'GET' ),
 			'#^cases/agenda$#'                   => array( 'GET' ),
+			'#^cases/read-many$#'                => array( 'POST' ),
 			'#^cases/\d+$#'                      => array( 'GET' ),
 			'#^cases/\d+/read$#'                 => array( 'POST' ),
 			'#^cases/\d+/(reply|meeting|note|close|resume|reopen|events)$#' => array( 'POST' ),
@@ -564,7 +565,7 @@ class Ayla_Admin {
 		}
 
 		// A conversation was opened: the menu counter follows the number the service reports, not the five minute old one.
-		if ( $res['ok'] && 'POST' === $method && preg_match( '#^cases/\d+/read$#', $route ) && is_array( $res['data'] ) && isset( $res['data']['unread'] ) ) {
+		if ( $res['ok'] && 'POST' === $method && preg_match( '#^cases/(\d+/read|read-many)$#', $route ) && is_array( $res['data'] ) && isset( $res['data']['unread'] ) ) {
 			Ayla_Unread::remember( (int) $res['data']['unread'] );
 		}
 

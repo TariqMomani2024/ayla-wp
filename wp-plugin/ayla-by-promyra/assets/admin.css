@@ -136,6 +136,10 @@
 .ayla-wrap .ayla-badge--new{background:#d63638;color:#fff}
 .ayla-wrap .ayla-case--unread{background:#fffaf7;box-shadow:0 0 0 1px #f3d7c9}
 .ayla-wrap .ayla-case--unread .ayla-case__head strong{font-weight:800}
+.ayla-wrap .ayla-bulk{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin:0 0 12px}
+.ayla-wrap .ayla-case__pick{margin:0}
+.ayla-wrap .ayla-voice audio{display:block;width:100%;max-width:320px;margin:4px 0}
+.ayla-wrap .ayla-voice small{display:block}
 .ayla-wrap .ayla-card h4{margin:16px 0 8px}
 .ayla-wrap .ayla-bars--days{gap:2px;height:110px;margin-bottom:6px}
 .ayla-wrap .ayla-row{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:flex-end;margin:8px 0}
