@@ -444,7 +444,7 @@
 				} else if (state === 'convert' || state === 'fetch') {
 					voice += '<small>' + esc(t(state === 'convert' ? 'cs_voice_unconverted' : 'cs_voice_unfetched')) + '</small>' +
 						'<button class="button" data-voice="' + m.id + '">' + esc(t(state === 'convert' ? 'cs_voice_convert' : 'cs_voice_fetch')) + '</button> <span class="ayla-sub" data-voice-note="' + m.id + '"></span>';
-				} else {
+				} else if (state !== 'deleted') {
 					voice += '<small>' + esc(t('cs_voice_gone')) + '</small>';
 				}
 				voice += '</div>';
@@ -467,7 +467,7 @@
 					voice += '<video controls preload="metadata" src="' + esc(m.media_url) + '"></video>';
 				} else if (safe) {
 					voice += '<a href="' + esc(m.media_url) + '" target="_blank" rel="noopener"><img src="' + esc(m.media_url) + '" alt="' + esc(t('cs_picture')) + '"></a>';
-				} else {
+				} else if (!m.file_deleted) {
 					voice += '<small>' + esc(t(m.type === 'video' ? 'cs_video' : 'cs_picture')) + ': ' + esc(t('cs_media_gone')) + '</small>';
 				}
 				if (m.media_state === 'too_long') { voice += '<small>' + esc(t('cs_video_long')) + '</small>'; }
@@ -475,7 +475,15 @@
 				voice += '</div>';
 				text = /^\[(image|video)\]$/.test(m.body || '') ? '' : rich(m.body);
 			}
-			return '<div class="ayla-msg ' + (m.direction === 'in' ? 'in' : 'out') + (m.sender === 'staff' ? ' staff' : '') + '"><small class="ayla-msg__who">' + esc(who(m)) + '</small>' + voice + text +
+			// The file is removed a while after it arrives: offer to save it first, and say so once it is gone.
+			var keep = '';
+			if (m.download_url && /^https:\/\//.test(m.download_url)) {
+				keep = '<div class="ayla-keep"><a class="button" href="' + esc(m.download_url) + '">' + esc(t('cs_download')) + '</a>' +
+					(m.file_deletes_at ? ' <small>' + esc(t('cs_deletes_at')) + ' ' + esc(m.file_deletes_at) + '</small>' : '') + '</div>';
+			} else if (m.file_deleted) {
+				keep = '<small>' + esc(t('cs_file_deleted')) + '</small>';
+			}
+			return '<div class="ayla-msg ' + (m.direction === 'in' ? 'in' : 'out') + (m.sender === 'staff' ? ' staff' : '') + '"><small class="ayla-msg__who">' + esc(who(m)) + '</small>' + voice + text + keep +
 				'<small>' + esc((m.at || '').replace('T', ' ').slice(0, 16)) + '</small></div>';
 		}).join('');
 
