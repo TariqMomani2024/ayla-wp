@@ -450,6 +450,22 @@
 				voice += '</div>';
 				text = state === 'text' ? rich(m.body) : '';
 			}
+			if (m.type === 'image' || m.type === 'video') {
+				// The picture or video itself, then what Ayla saw in it; "[image]" alone is only a placeholder.
+				var safe = m.media_url && /^https:\/\//.test(m.media_url);
+				voice = '<div class="ayla-media">';
+				if (safe && m.type === 'video') {
+					voice += '<video controls preload="metadata" src="' + esc(m.media_url) + '"></video>';
+				} else if (safe) {
+					voice += '<a href="' + esc(m.media_url) + '" target="_blank" rel="noopener"><img src="' + esc(m.media_url) + '" alt="' + esc(t('cs_picture')) + '"></a>';
+				} else {
+					voice += '<small>' + esc(t(m.type === 'video' ? 'cs_video' : 'cs_picture')) + ': ' + esc(t('cs_media_gone')) + '</small>';
+				}
+				if (m.media_state === 'too_long') { voice += '<small>' + esc(t('cs_video_long')) + '</small>'; }
+				if (m.media_description) { voice += '<small><strong>' + esc(t('cs_media_seen')) + ':</strong> ' + esc(m.media_description) + '</small>'; }
+				voice += '</div>';
+				text = /^\[(image|video)\]$/.test(m.body || '') ? '' : rich(m.body);
+			}
 			return '<div class="ayla-msg ' + (m.direction === 'in' ? 'in' : 'out') + (m.sender === 'staff' ? ' staff' : '') + '"><small class="ayla-msg__who">' + esc(who(m)) + '</small>' + voice + text +
 				'<small>' + esc((m.at || '').replace('T', ' ').slice(0, 16)) + '</small></div>';
 		}).join('');
