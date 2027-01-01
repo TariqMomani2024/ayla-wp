@@ -1,0 +1,4 @@
+# The mobile app has its own repository.
+ayla-mobile/
+# Signing key and service accounts: never commit.
+secrets/
