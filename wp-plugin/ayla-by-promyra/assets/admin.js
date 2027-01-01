@@ -450,6 +450,15 @@
 				voice += '</div>';
 				text = state === 'text' ? rich(m.body) : '';
 			}
+			if (m.type === 'document') {
+				var pdf = m.media_url && /^https:\/\//.test(m.media_url);
+				voice = '<div class="ayla-media"><small><strong>' + esc(t('cs_document')) + '</strong> ' + esc(m.media_name || '') + '</small>';
+				if (pdf) { voice += '<a class="button" href="' + esc(m.media_url) + '" target="_blank" rel="noopener">' + esc(t('cs_open_pdf')) + '</a>'; }
+				if (m.media_state === 'unsupported' || m.media_state === 'too_large') { voice += '<small>' + esc(t('cs_file_unsupported')) + '</small>'; }
+				if (m.media_description) { voice += '<small><strong>' + esc(t('cs_media_seen')) + ':</strong> ' + esc(m.media_description) + '</small>'; }
+				voice += '</div>';
+				text = m.body === '[document]' ? '' : rich(m.body);
+			}
 			if (m.type === 'image' || m.type === 'video') {
 				// The picture or video itself, then what Ayla saw in it; "[image]" alone is only a placeholder.
 				var safe = m.media_url && /^https:\/\//.test(m.media_url);
